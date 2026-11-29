@@ -126,8 +126,8 @@ def validate(body):
             raise ValueError("Некорректная история.")
         clean.append({"user": field(item, "user", 1200), "reaction": field(item, "reaction", 700, False)})
     stop = body.get("unsafe") is True or priority == "Безопасность" or bool(RISK.search(" ".join([message, context, *[x["user"] for x in clean]])))
-    # Do not simulate coercive pressure in the dedicated safety chapter.
-    if mode == "partner" and case_id.startswith("10-"):
+    # Do not simulate coercive pressure in safety-flagged cases.
+    if mode == "partner" and s.get("safety", False):
         stop = True
     return {"mode": mode, "message": message, "context": context, "priority": priority,
             "history": clean, "round": len(clean)+1, "last": len(clean)+1 == rounds, "stop": stop}
