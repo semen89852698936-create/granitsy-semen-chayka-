@@ -117,9 +117,8 @@ def run():
                 page.locator('input[name="map-q0"][value="3"]').check()
                 expect(report).to_contain_text("Условия выбора требуют внимания")
                 assert report.locator("[data-portrait-task]").count() == 0
-                page.locator("#map-unsafe").check()
-                expect(page.locator("#map-work")).to_be_hidden()
-                expect(report).to_contain_text("Условия выбора требуют внимания")
+                assert page.locator("#map-unsafe").count() == 0
+                expect(page.locator("#map-work")).to_be_visible()
                 # 7. Fully filled profile; exercise options limited and all details fit.
                 fresh()
                 for i in range(30):
@@ -136,6 +135,8 @@ def run():
                 fresh()
                 for i in range(12):
                     page.evaluate(f"chapter={i};go('lesson')")
+                    assert page.locator('[data-action="complete"]').count() == 0
+                    assert page.locator("[data-dialogue-stop]").count() == 0
                     for j in range(3):
                         assert page.locator('[data-dialogue-choice]').count() == 5
                         assert page.locator('#dialogue-own').count() == 1
@@ -145,6 +146,7 @@ def run():
                         page.locator('[data-dialogue-next]').click()
                     expect(page.locator('[data-dialogue-result]')).to_contain_text("Твой общий разбор")
                     assert len(stored()["drafts"][f"dialogue:{i}"]["answers"]) == 3
+                    assert page.evaluate(f"chapterCompleted({i})")
                     fit()
                     for j in range(10):
                         assert page.locator(f'[data-task-result="{i}-{j}"]').count() == 5
@@ -154,6 +156,8 @@ def run():
                     page.locator('[data-action="option"]').nth(4).click()
                     assert page.locator('[data-case-feedback]').is_visible()
                     assert page.locator('[data-written-target="follow-answer"]').count() == 5
+                nav("Мой путь")
+                expect(page.get_by_text("Самоанализ завершён: 12/12", exact=True)).to_be_visible()
                 # 9. Chapter 2: answer dependency, own text, safety, saved portrait.
                 page.evaluate("chapter=1;go('lesson')")
                 page.locator('[data-dialogue-edit]').click()
@@ -196,6 +200,7 @@ def run():
                     assert page.locator(f'input[name="map-q{j}"]').count() == 5
                 for i in range(3):
                     page.evaluate(f"mode={i};go('mode')")
+                    assert page.locator("#guide-unsafe").count() == 0
                     assert page.locator('[data-written-target^="guide-"]').count() == 30
                     for j in range(2):
                         assert page.locator(f'input[name="guide-q{j}"]').count() == 5
