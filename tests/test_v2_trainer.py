@@ -12,7 +12,11 @@ class V2Test(unittest.TestCase):
     def call(self, **kw):
         return self.client.post("/api/v2/chat", json={**self.base, **kw})
     def test_data_and_routes(self):
-        self.assertEqual(len(v2.scenarios()), 24)
+        self.assertEqual(len(v2.scenarios()), 120)
+        cases = v2.scenarios()
+        self.assertEqual(len({c['title'] for c in cases.values()}), 120)
+        self.assertTrue(all(len(c['options']) == 4 for c in cases.values()))
+        self.assertTrue(all(f'{i}-{j}' in cases for i in range(12) for j in range(10)))
         with patch.object(v2.paid, "enabled", return_value=False):
             self.assertEqual(self.client.get("/v2").status_code, 200)
             self.assertEqual(self.client.get("/v2/client.js").status_code, 200)
@@ -23,7 +27,7 @@ class V2Test(unittest.TestCase):
         self.assertEqual(self.call(case_id="fake").status_code, 400)
     def test_safety_stops_without_external_call(self):
         with patch.object(v2, "model_reply") as model, patch.object(v2.paid, "reserve_turn") as reserve:
-            for update in ({"unsafe": True}, {"priority":"Безопасность"}, {"message":"Муж меня бьёт"}, {"case_id":"10-0"}):
+            for update in ({"unsafe": True}, {"priority":"Безопасность"}, {"message":"Муж меня бьёт"}, {"case_id":"10-0"}, {"case_id":"10-9"}, {"case_id":"8-1"}):
                 res=self.call(**update)
                 self.assertEqual(res.status_code, 200)
                 self.assertTrue(res.json["safety"])
