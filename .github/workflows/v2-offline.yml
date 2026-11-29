@@ -27,3 +27,9 @@ jobs:
           python3 -c 'import pathlib,re; s=pathlib.Path("v2/index.html").read_text(); pathlib.Path("/tmp/v2-inline.js").write_text(re.search(r"<script>(.*?)</script>",s,re.S).group(1))'
           node --check /tmp/v2-inline.js
           node tests/test_v2_reflection.js
+      - name: Install Chromium for local browser regression
+        run: |
+          python3 -m pip install playwright==1.51.0
+          python3 -m playwright install --with-deps chromium
+      - name: Run desktop and mobile portrait browser tests
+        run: python3 tests/test_v2_portrait_browser.py
