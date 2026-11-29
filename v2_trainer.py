@@ -54,6 +54,7 @@ def configured():
 
 @bp.get("/v2")
 @bp.get("/v2/")
+@bp.get("/v2/cases")
 def home():
     # Preview remains accessible when payments are intentionally disabled.
     if paid.enabled():
