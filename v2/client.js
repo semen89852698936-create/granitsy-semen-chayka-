@@ -2,7 +2,7 @@
   const all=chapters.flatMap((c,i)=>c.cases.map((s,j)=>({...s,id:i+"-"+j,chapter:i})));
   const oldExercise=exercise,oldRender=render;
   const follow=[
-    "Как распределить уход так, чтобы отец был в безопасности, а ты не остался без отдыха?",
+    "Как распределить уход так, чтобы отец был в безопасности, и у тебя оставалось время на отдых?",
     "Какие последствия переезда нужно обсудить с каждым членом семьи? Что из этого зависит от тебя?",
     "Как восстановить доверие, не нарушая приватность людей, которые доверили тебе свои сообщения?",
     "Какие договорённости о доступе в квартиру существуют? Что изменится, если они снова будут нарушены?",
@@ -42,7 +42,7 @@
   };
   exercise=function(){
     const s=chapters[chapter].cases[caseId],idx=chapter*2+caseId;
-    const prompt=s.safety?"Какой способ получить независимую поддержку может быть безопасным? Не проверяй реакцию угрожающего человека.":(caseId<2?follow[idx]:null)||"Что поддерживает привычную реакцию в этой истории? Что изменится сразу и позднее, если выбрать другой вариант? Какие обстоятельства важно уточнить?";
+    const prompt=s.safety?"Какие обстоятельства в этой истории меняют приоритеты героя? Какой вариант учитывает риск и доступные возможности получить поддержку?":(caseId<2?follow[idx]:null)||"Что поддерживает привычную реакцию в этой истории? Что изменится сразу и позднее, если выбрать другой вариант? Какие обстоятельства важно уточнить?";
     return oldExercise()+(selected>=0?'<div class="card section"><div class="eyebrow">Следующий шаг</div><h3>'+esc(prompt)+'</h3><p class="muted">Сравни стратегии. Не нужно записывать личные сведения.</p></div>':"");
   };
   modeView=function(){
@@ -87,7 +87,6 @@
         return '<section class="section"><div class="eyebrow">Глава '+(i+1)+'</div><h2>'+esc(ch.title)+'</h2><div class="list">'+rows.map(c=>{
           const j=Number(c.id.split("-")[1]),num=String(chapters.slice(0,i).reduce((n,x)=>n+x.cases.length,0)+j+1).padStart(3,"0");
           return '<details class="card" style="padding:18px 22px"><summary style="cursor:pointer;font-weight:650;color:var(--green)"><span class="mini muted">'+num+' · </span>'+esc(c.title)+'</summary><div class="dialogue"><div class="eyebrow">Ситуация</div><p>'+esc(c.scene)+'</p></div>'+
-            (c.safety?'<div class="notice">Ситуация с риском для безопасности. Не репетируй опасную конфронтацию.</div>':'')+
             '<h3>Четыре варианта ответа и их разбор</h3>'+c.options.map((o,k)=>'<div class="feedback"><strong>'+String(k+1)+'. '+esc(o.text)+'</strong><p style="margin-bottom:0;margin-top:10px">'+esc(o.feedback)+'</p></div>').join("")+
             '<div class="actions">'+button("Попробовать в тренажёре","case",'data-i="'+i+'" data-j="'+j+'"',"secondary")+'</div></details>';
         }).join("")+'</div></section>';
