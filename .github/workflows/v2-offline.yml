@@ -26,3 +26,4 @@ jobs:
           node --check v2/client.js
           python3 -c 'import pathlib,re; s=pathlib.Path("v2/index.html").read_text(); pathlib.Path("/tmp/v2-inline.js").write_text(re.search(r"<script>(.*?)</script>",s,re.S).group(1))'
           node --check /tmp/v2-inline.js
+          node tests/test_v2_reflection.js
