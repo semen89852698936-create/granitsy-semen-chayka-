@@ -136,10 +136,16 @@ def run():
                 fresh()
                 for i in range(12):
                     page.evaluate(f"chapter={i};go('lesson')")
-                    assert page.locator('[data-main-reflection]').count() == 5
-                    for j in range(2):
-                        assert page.locator(f'input[name="reflection-q{j}"]').count() == 5
-                        assert page.locator(f'[data-own-key="review:{i}:{j}"]').count() == 1
+                    for j in range(3):
+                        assert page.locator('[data-dialogue-choice]').count() == 5
+                        assert page.locator('#dialogue-own').count() == 1
+                        expect(page.locator('[data-dialogue-next]')).to_be_disabled()
+                        page.locator('[data-dialogue-choice]').first.click()
+                        expect(page.locator('[data-dialogue-next]')).to_be_enabled()
+                        page.locator('[data-dialogue-next]').click()
+                    expect(page.locator('[data-dialogue-result]')).to_contain_text("Твой общий разбор")
+                    assert len(stored()["drafts"][f"dialogue:{i}"]["answers"]) == 3
+                    fit()
                     for j in range(10):
                         assert page.locator(f'[data-task-result="{i}-{j}"]').count() == 5
                         assert page.locator(f'[data-own-key="task:{i}-{j}"]').count() == 1
@@ -148,6 +154,32 @@ def run():
                     page.locator('[data-action="option"]').nth(4).click()
                     assert page.locator('[data-case-feedback]').is_visible()
                     assert page.locator('[data-written-target="follow-answer"]').count() == 5
+                # 9. Chapter 2: answer dependency, own text, safety, saved portrait.
+                page.evaluate("chapter=1;go('lesson')")
+                page.locator('[data-dialogue-edit]').click()
+                page.locator('[data-dialogue-choice]').nth(2).click()
+                page.locator('[data-dialogue-next]').click()
+                expect(page.locator('#chapter-dialogue')).to_contain_text("Приватность и конфиденциальность")
+                page.locator('#dialogue-own').fill("Мне трудно объяснить своё решение")
+                page.locator('[data-dialogue-next]').click()
+                page.locator('[data-dialogue-choice]').nth(0).click()
+                page.locator('[data-dialogue-next]').click()
+                expect(page.locator('[data-dialogue-result]')).to_contain_text("индивидуальный разбор")
+                assert page.locator('[data-dialogue-task]').count() == 0
+                nav("Мой портрет")
+                expect(report).to_contain_text("Мне трудно объяснить своё решение")
+                page.evaluate("chapter=1;go('lesson')")
+                page.locator('[data-dialogue-edit]').click()
+                page.locator('[data-dialogue-next]').click()
+                page.locator('[data-dialogue-choice]').nth(4).click()
+                expect(page.locator('[data-dialogue-result]')).to_contain_text("Сначала безопасность")
+                assert page.locator('[data-dialogue-task]').count() == 0
+                nav("Мой портрет")
+                expect(report).to_contain_text("Условия выбора требуют внимания")
+                assert report.locator('[data-portrait-task]').count() == 0
+                page.reload()
+                page.evaluate("chapter=1;go('lesson')")
+                expect(page.locator('[data-dialogue-result]')).to_contain_text("Сначала безопасность")
                 page.evaluate("chapter=0;caseId=0;selected=4;go('exercise')")
                 own = page.locator('[data-own-key="case:0-0"]')
                 own.locator("xpath=ancestor::details[1]/summary").click()
