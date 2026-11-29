@@ -1,0 +1,28 @@
+name: V2 course offline checks
+on:
+  push:
+    branches: ['development/granitsy-v2-20261129']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  offline:
+    runs-on: ubuntu-latest
+    env:
+      PAYWALL_ENABLED: '0'
+      V2_LIVE_ENABLED: '0'
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Install Python dependencies
+        run: python3 -m pip install -r requirements.txt
+      - name: Verify Python and offline V2 API
+        run: |
+          python3 -m compileall -q app.py v2_trainer.py tests/test_v2_trainer.py
+          python3 -m unittest discover -s tests -p 'test_v2_trainer.py' -v
+      - name: Verify browser JavaScript syntax
+        run: |
+          node --check v2/client.js
+          python3 -c 'import pathlib,re; s=pathlib.Path("v2/index.html").read_text(); pathlib.Path("/tmp/v2-inline.js").write_text(re.search(r"<script>(.*?)</script>",s,re.S).group(1))'
+          node --check /tmp/v2-inline.js
