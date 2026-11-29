@@ -96,5 +96,40 @@
     if(e.target.id==="v2-priority"&&ai.priority==="Безопасность"){stop();return;}
     if(["v2-consent","v2-case","v2-priority"].includes(e.target.id))render();
   });
+
+  // A read-only catalogue for browsing all scenarios independently of the course route.
+  const catalogue={query:"",chapter:"all"};
+  navs.splice(navs.findIndex(n=>n[0]==="practice")+1,0,["catalog","☷","Все ситуации"]);
+  function catalogueItems(){
+    const q=catalogue.query.trim().toLocaleLowerCase("ru");
+    const filtered=all.filter(c=>(catalogue.chapter==="all"||String(c.chapter)===catalogue.chapter)&&(!q||[c.title,c.scene,chapters[c.chapter].title].join(" ").toLocaleLowerCase("ru").includes(q)));
+    return '<p class="muted" role="status">Найдено: '+filtered.length+' из '+all.length+'</p>'+
+      (filtered.length?chapters.map((ch,i)=>{
+        const rows=filtered.filter(c=>c.chapter===i);
+        if(!rows.length)return "";
+        return '<section class="section"><div class="eyebrow">Глава '+(i+1)+'</div><h2>'+esc(ch.title)+'</h2><div class="list">'+rows.map(c=>{
+          const j=Number(c.id.split("-")[1]),num=String(chapters.slice(0,i).reduce((n,x)=>n+x.cases.length,0)+j+1).padStart(3,"0");
+          return '<details class="card" style="padding:18px 22px"><summary style="cursor:pointer;font-weight:650;color:var(--green)"><span class="mini muted">'+num+' · </span>'+esc(c.title)+'</summary><div class="dialogue"><div class="eyebrow">Ситуация</div><p>'+esc(c.scene)+'</p></div>'+
+            (c.safety?'<div class="notice">Ситуация с риском для безопасности. Не репетируй опасную конфронтацию.</div>':'')+
+            '<h3>Четыре варианта ответа и их разбор</h3>'+c.options.map((o,k)=>'<div class="feedback"><strong>'+String(k+1)+'. '+esc(o.text)+'</strong><p style="margin-bottom:0;margin-top:10px">'+esc(o.feedback)+'</p></div>').join("")+
+            '<div class="actions">'+button("Попробовать в тренажёре","case",'data-i="'+i+'" data-j="'+j+'"',"secondary")+'</div></details>';
+        }).join("")+'</div></section>';
+      }).join(""):'<div class="card"><p>По этому запросу ничего не найдено. Попробуй другое слово или выбери все главы.</p></div>');
+  }
+  function catalogueView(){
+    return title("Библиотека курса","Все "+all.length+" ситуаций","Открой любую историю, чтобы сравнить четыре возможные реакции и их индивидуальные разборы. Просмотр не меняет прогресс.")+
+      '<div class="card"><label class="field" for="catalog-query">Поиск по названию и тексту</label><input type="text" id="catalog-query" placeholder="Например: семья, деньги, работа" value="'+esc(catalogue.query)+'"><label class="field" for="catalog-chapter">Глава курса</label><select id="catalog-chapter"><option value="all">Все главы</option>'+chapters.map((ch,i)=>'<option value="'+i+'"'+(catalogue.chapter===String(i)?' selected':'')+'>'+(i+1)+'. '+esc(ch.title)+'</option>').join("")+'</select></div><div id="catalog-items">'+catalogueItems()+'</div>';
+  }
+  render=function(){oldRender();if(view==="catalog"){app.innerHTML=catalogueView();}};
+  document.addEventListener("input",e=>{
+    if(view!=="catalog"||e.target.id!=="catalog-query")return;
+    catalogue.query=e.target.value;document.getElementById("catalog-items").innerHTML=catalogueItems();
+  });
+  document.addEventListener("change",e=>{
+    if(view!=="catalog"||e.target.id!=="catalog-chapter")return;
+    catalogue.chapter=e.target.value;document.getElementById("catalog-items").innerHTML=catalogueItems();
+  });
+  if(location.pathname.replace(/\/+$/,"")==="/v2/cases")view="catalog";
+
   render();
 })();
