@@ -48,6 +48,24 @@ class V2Test(unittest.TestCase):
             self.assertEqual([t["id"] for t in chapter["tasks"]], [f"{i}-{j}" for j in range(10)])
             self.assertTrue(all(t.get("level") != "advanced" for t in chapter["tasks"][:4]))
             self.assertTrue(all(t.get("level") == "advanced" and t.get("purpose") and t.get("category") for t in chapter["tasks"][4:]))
+        reviews = [c["selfReview"] for c in data["chapters"]]
+        self.assertEqual([len(q) for q in reviews], [2] * 12)
+        answers = [o for review in reviews for q in review for o in q["choices"]]
+        self.assertEqual(len(answers), 94)
+        self.assertEqual(len({o["comment"] for o in answers}), 94)
+        self.assertEqual(len({o["next"] for o in answers}), 94)
+        for c in data["chapters"]:
+            ids = {t["id"] for t in c["tasks"]}
+            for q in c["selfReview"]:
+                self.assertTrue(q["question"])
+                self.assertGreaterEqual(len(q["choices"]), 3)
+                self.assertEqual(len({o["label"] for o in q["choices"]}), len(q["choices"]))
+                self.assertTrue(all(o["label"] and o["comment"] and o["next"] and (o["task"] is None or o["task"] in ids) for o in q["choices"]))
+        self.assertEqual(reviews[2][0]["choices"][0]["label"], "Меня перестанут любить или отвергнут")
+        self.assertIn("function reflectionConclusion", html)
+        self.assertIn("reflectionAnswers", html)
+        self.assertIn("data-reflection-submit", html)
+        self.assertIn("data-reflection-exercise", html)
         self.assertIn("function portraitMap()", html)
         self.assertIn("map-unsafe", html)
         with patch.object(v2.paid, "enabled", return_value=False):
