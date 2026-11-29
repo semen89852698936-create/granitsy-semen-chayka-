@@ -1,0 +1,144 @@
+"""Browser regression tests on synthetic profiles; no real personal data or AI."""
+from functools import partial
+from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
+from threading import Thread
+from playwright.sync_api import sync_playwright, expect
+
+ROOT = Path(__file__).resolve().parents[1]
+KEY = "granitsy-v2-cases-20261129"
+
+
+class Handler(SimpleHTTPRequestHandler):
+    def do_GET(self):
+        if self.path in ("/v2", "/v2/"):
+            self.path = "/v2/index.html"
+        super().do_GET()
+
+
+def run():
+    server = ThreadingHTTPServer(("127.0.0.1", 0), partial(Handler, directory=str(ROOT)))
+    Thread(target=server.serve_forever, daemon=True).start()
+    url = f"http://127.0.0.1:{server.server_port}/v2"
+    try:
+        with sync_playwright() as p:
+            browser = p.chromium.launch()
+            for width, height in [(1440, 900), (390, 844)]:
+                context = browser.new_context(viewport={"width": width, "height": height})
+                # No external network or real provider calls.
+                context.route("**/*", lambda route: route.continue_() if route.request.url.startswith(url.rsplit("/v2", 1)[0]) else route.abort())
+                page = context.new_page()
+                errors = []
+                page.on("pageerror", lambda e: errors.append(str(e)))
+                page.goto(url)
+                nav = lambda name: page.locator(".nav").get_by_role("button", name=name, exact=False).click()
+                nav("Мой портрет")
+                report = page.locator("#cumulative-portrait")
+                update = page.locator('[data-action="recommend"]')
+                def fresh():
+                    page.evaluate("localStorage.clear()")
+                    page.reload()
+                    nav("Мой портрет")
+                def answer(i, v):
+                    page.locator(f'input[data-q="{i}"][value="{v}"]').check()
+                def submit():
+                    update.click()
+                    expect(report).to_contain_text("Мой психологический портрет")
+                def open_detail(title):
+                    report.locator("summary").filter(has_text=title).first.click()
+                def stored():
+                    return page.evaluate(f"JSON.parse(localStorage.getItem('{KEY}'))")
+                def fit():
+                    assert page.evaluate("document.documentElement.scrollWidth <= innerWidth + 2"), "page has horizontal overflow"
+                # 1. Empty and sparse answers; no inferred problems.
+                expect(report).to_contain_text("Портрет пока формируется")
+                answer(8, 4)
+                expect(report).to_contain_text("Прежний разбор не соответствует текущим ответам")
+                submit()
+                expect(report).to_contain_text("Опросник: 1/30")
+                expect(report).not_to_contain_text("Согласие ради сохранения близости")
+                fit()
+                # 2. Convergent self-reports with a resource and limiting observation.
+                fresh()
+                for i, v in [(6, 4), (8, 4), (9, 0), (11, 3), (2, 4)]:
+                    answer(i, v)
+                submit()
+                open_detail("Согласие ради сохранения близости")
+                expect(report.get_by_text("Что ограничивает эту гипотезу")).to_be_visible()
+                expect(report.get_by_text("Возможные опоры", exact=True)).to_be_visible()
+                expect(report.locator('h3').filter(has_text="Мой следующий шаг")).to_be_visible()
+                link = report.locator('[data-portrait-task="2-4"]').first
+                link.click()
+                expect(page.locator('[data-task-card="2-4"]')).to_have_attribute("open", "")
+                nav("Мой портрет")
+                expect(report).to_contain_text("Согласие ради сохранения близости")
+                fit()
+                # 3. Repeated assessment; history preserved, no false clinical improvement.
+                before = len(stored()["analysisLog"])
+                answer(6, 0)
+                answer(8, 0)
+                answer(11, 0)
+                submit()
+                expect(report).not_to_contain_text("Согласие ради сохранения близости")
+                assert len(stored()["analysisLog"]) == before + 1
+                submit()
+                assert len(stored()["analysisLog"]) == before + 1
+                page.reload()
+                nav("Мой портрет")
+                expect(page.locator('input[data-q="6"][value="0"]')).to_be_checked()
+                expect(report).to_contain_text("Как меняются твои ответы")
+                nav("Дневник")
+                expect(page.get_by_text("Мои ответы, разборы и рекомендации", exact=True)).to_be_visible()
+                # 4. Actual self-reported risk with archived advice.
+                fresh()
+                for i, v in [(6, 4), (8, 4)]:
+                    answer(i, v)
+                submit()
+                page.evaluate("""() => {
+                    recordAnalysis('map','Прежний разбор',[{label:'Факты',value:'Вымышленный пример'}],['Старый комментарий'],['СТАРЫЙ СОВЕТ']);
+                    setDraft('reflection:2',{choices:[3,3]});
+                    go('portrait');
+                }""")
+                expect(report).to_contain_text("Условия выбора требуют внимания")
+                assert report.locator("[data-portrait-task]").count() == 0
+                expect(report).not_to_contain_text("СТАРЫЙ СОВЕТ")
+                submit()
+                assert len(stored()["analysisLog"][0]["steps"]) == 1
+                assert "безопасная независимая помощь" in stored()["analysisLog"][0]["steps"][0]
+                # 5. Fictional safety scenario must not be treated as a real threat.
+                fresh()
+                page.evaluate("setDraft('reflection:10',{choices:[2,2]}); state.cases={'10-0':0}; save(); go('portrait')")
+                expect(report).not_to_contain_text("Условия выбора требуют внимания")
+                expect(report).not_to_contain_text("Согласие ради сохранения близости")
+                # 6. Draft risk in the scenario map and explicit stop.
+                fresh()
+                answer(8, 4)
+                submit()
+                page.locator('input[name="map-q0"][value="3"]').check()
+                expect(report).to_contain_text("Условия выбора требуют внимания")
+                assert report.locator("[data-portrait-task]").count() == 0
+                page.locator("#map-unsafe").check()
+                expect(page.locator("#map-work")).to_be_hidden()
+                expect(report).to_contain_text("Условия выбора требуют внимания")
+                # 7. Fully filled profile; exercise options limited and all details fit.
+                fresh()
+                for i in range(30):
+                    answer(i, 4 if i not in (2,14,20,23,26,27,28,29) else 0)
+                submit()
+                expect(report).to_contain_text("Опросник: 30/30")
+                assert report.locator("details").count() >= 12
+                next_step = report.locator(".card").filter(has=page.get_by_role("heading", name="Мой следующий шаг", exact=True)).first
+                assert 1 <= next_step.locator("[data-portrait-task]").count() <= 5
+                fit()
+                report.locator("details > summary").first.click()
+                fit()
+                assert not errors, errors
+                print(f"PASS: seven synthetic profile paths, Chromium {width}x{height}, no page errors or document overflow")
+                context.close()
+            browser.close()
+    finally:
+        server.shutdown()
+
+
+if __name__ == "__main__":
+    run()
