@@ -107,3 +107,23 @@ run("setDraft('reflection:2',{choices:[3,3]})");
 assert.doesNotMatch(run("portraitReport()"),/Следующий шаг:<\/strong>/);
 assert.match(run("portraitSelfReviewHTML([{source:'Вопрос к себе',label:'<script>',value:'<b>',comment:'<img>',next:'<iframe>'}],false)"),/&lt;img&gt;/);
 console.log('Individual reflection comments and next steps for all answer branches, safety suppression and escaping checked.');
+
+
+run("state.survey={};state.reflections={};state.reflectionAnswers={};state.drafts={};state.cases={};state.analysisLog=[]");
+assert.equal(run("portraitSurveyModel.length"),30);
+assert.equal(run("portraitSurveyModel.every((m,j)=>m.theme===mapping[j]&&m.positive===reverse.includes(j)&&m.comments.length===5&&new Set(m.comments).size===5&&m.next.length===3&&chapters[Number(m.task.split('-')[0])].tasks.some(t=>t.id===m.task))"),true);
+assert.equal(run("new Set(portraitSurveyModel.flatMap(m=>m.comments)).size"),150);
+assert.equal(run("(()=>{for(let j=0;j<30;j++){for(let v=0;v<5;v++){state.survey={[j]:v};const ev=portraitEvidence(),m=portraitSurveyModel[j],x=ev[m.theme].signals[0];if(!x||x.comment!==m.comments[v]||x.kind!==(v===2?'C':m.positive?(v>=3?'R':'F'):(v>=3?'F':'R'))||!portraitSurveyHTML([x],false).includes(esc(x.comment))||!portraitSurveyHTML([x],false).includes(esc(x.next))||portraitSurveyHTML([x],true).includes('data-portrait-task')||portraitConnections(ev).length)return false}}return true})()"),true);
+assert.equal(run("(()=>{for(const [title,a,ar,b,br] of portraitPatternModel){state.survey={};state.drafts={};state.reflectionAnswers={};const add=(ids,keys)=>{if(ids.length){const i=ids[0];state.survey[i]=portraitSurveyModel[i].positive?0:4}else{const [_,i,j,v]=keys[0].split(':');const key='reflection:'+i,choices=[...(draft(key).choices||[])];choices[+j]=+v;setDraft(key,{choices})}};add(a,ar);if(portraitConnections(portraitEvidence()).some(p=>p.title===title))return false;add(b,br);const p=portraitConnections(portraitEvidence()).find(p=>p.title===title);if(!p||new Set(p.evidence.map(x=>x.key)).size<2)return false}return true})()"),true);
+run("state.survey={6:4,8:4,9:0,2:4};state.drafts={};state.reflectionAnswers={}");
+assert.match(run("portraitReport()"),/Что ограничивает эту гипотезу/);
+assert.match(run("portraitReport()"),/Возможные опоры/);
+assert.match(run("portraitReport()"),/Что говорят ответы опросника/);
+run("recommend()");
+assert.equal(run("state.analysisLog.find(r=>r.key==='portrait-survey').comments.some(c=>c.includes(portraitSurveyModel[6].comments[4]))"),true);
+assert.equal(run("state.analysisLog.find(r=>r.key==='portrait-survey').steps.includes(portraitSurveyModel[6].next[2])"),true);
+run("setDraft('reflection:2',{choices:[3,3]});recommend()");
+assert.doesNotMatch(run("portraitReport()"),/data-portrait-task=/);
+assert.equal(run("state.analysisLog.find(r=>r.key==='portrait-survey').steps.length"),1);
+assert.match(run("state.analysisLog.find(r=>r.key==='portrait-survey').steps[0]"),/безопасная независимая помощь/);
+console.log('All 150 survey interpretations, direction and routing, 12 two-source hypotheses, exceptions, resource evidence, archived advice and safety checked.');
