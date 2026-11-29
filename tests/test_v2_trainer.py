@@ -1,0 +1,62 @@
+import unittest
+from unittest.mock import patch
+from flask import Flask
+import v2_trainer as v2
+
+class V2Test(unittest.TestCase):
+    def setUp(self):
+        app = Flask(__name__, static_folder=None)
+        app.register_blueprint(v2.bp)
+        self.client = app.test_client()
+        self.base = dict(mode="partner", case_id="0-0", message="Мне нужно время подумать.", consent=True, history=[], priority="Ясность")
+    def call(self, **kw):
+        return self.client.post("/api/v2/chat", json={**self.base, **kw})
+    def test_data_and_routes(self):
+        self.assertEqual(len(v2.scenarios()), 24)
+        with patch.object(v2.paid, "enabled", return_value=False):
+            self.assertEqual(self.client.get("/v2").status_code, 200)
+            self.assertEqual(self.client.get("/v2/client.js").status_code, 200)
+            self.assertFalse(self.client.get("/api/v2/status").json["available"])
+    def test_requires_consent(self):
+        self.assertEqual(self.call(consent=False).status_code, 400)
+    def test_unknown_case(self):
+        self.assertEqual(self.call(case_id="fake").status_code, 400)
+    def test_safety_stops_without_external_call(self):
+        with patch.object(v2, "model_reply") as model, patch.object(v2.paid, "reserve_turn") as reserve:
+            for update in ({"unsafe": True}, {"priority":"Безопасность"}, {"message":"Муж меня бьёт"}, {"case_id":"10-0"}):
+                res=self.call(**update)
+                self.assertEqual(res.status_code, 200)
+                self.assertTrue(res.json["safety"])
+            model.assert_not_called()
+            reserve.assert_not_called()
+    def test_no_live_access(self):
+        with patch.object(v2, "configured", return_value=False):
+            self.assertEqual(self.call().status_code, 503)
+        with patch.object(v2, "configured", return_value=True), patch.object(v2, "email_for_request", return_value=None):
+            self.assertEqual(self.call().status_code, 401)
+    def test_mode_rounds(self):
+        for mode in ("partner", "rehearsal"):
+            data=v2.validate({**self.base, "mode":mode, "history":[{"user":"Первый ответ","reaction":"Понятно"},{"user":"Второй ответ","reaction":"Хорошо"}]})
+            self.assertTrue(data["last"])
+        for mode in ("mentor", "review"):
+            self.assertTrue(v2.validate({**self.base,"mode":mode})["last"])
+    def test_quota_and_refund(self):
+        with patch.object(v2, "configured", return_value=True), patch.object(v2, "email_for_request", return_value="test@example.invalid"), patch.object(v2.paid,"rate_allowed",return_value=True), patch.object(v2.paid,"reserve_turn",return_value=(True,"20261129",17)), patch.object(v2.paid,"refund_turn") as refund, patch.object(v2,"model_reply",side_effect=RuntimeError):
+            self.assertEqual(self.call().status_code,502)
+            refund.assert_called_once_with("test@example.invalid","20261129")
+    def test_model_result(self):
+        result={k:"Учебный комментарий" for k in v2.KEYS}
+        result["safety"]=False
+        with patch.object(v2, "configured", return_value=True), patch.object(v2,"email_for_request",return_value="test@example.invalid"), patch.object(v2.paid,"rate_allowed",return_value=True), patch.object(v2.paid,"reserve_turn",return_value=(True,"20261129",17)), patch.object(v2,"model_reply",return_value=result):
+            res=self.call()
+            self.assertEqual(res.status_code,200)
+            self.assertFalse(res.json["done"])
+            self.assertEqual(res.json["remaining"],17)
+            self.assertTrue(self.call(mode="mentor").json["done"])
+    def test_exhausted(self):
+        with patch.object(v2,"configured",return_value=True), patch.object(v2,"email_for_request",return_value="test@example.invalid"), patch.object(v2.paid,"rate_allowed",return_value=True), patch.object(v2.paid,"reserve_turn",return_value=(False,None,0)), patch.object(v2,"model_reply") as model:
+            self.assertEqual(self.call().status_code,429)
+            model.assert_not_called()
+
+if __name__=="__main__":
+    unittest.main()
