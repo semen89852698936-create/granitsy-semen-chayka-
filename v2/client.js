@@ -31,12 +31,12 @@
   }
   practice=function(){
     return title("Мастерская общения","Тренажёр","Разбирай жизненные ситуации и учись выбирать, не теряя себя и уважения к другим.")+
-      `<div class="grid two">${labels.map((l,i)=>`<div class="card"><div class="eyebrow">Режим ${i+1}</div><h3>${l}</h3><p class="muted">${descriptions[i]}</p>${button("Открыть","v2-mode",`data-i="${i}"`,"secondary")}</div>`).join("")}</div><section class="section"><h2>Самостоятельная практика · 24 ситуации</h2><p class="muted">Доступна независимо от подключения ИИ.</p><div class="list">${chapters.map((c,i)=>`<div class="card"><div class="eyebrow">Глава ${i+1}</div><h3>${esc(c.title)}</h3><div class="actions">${c.cases.map((s,j)=>button(esc(s.title)+(state.cases[i+"-"+j]!==undefined?" ✓":""),"case",`data-i="${i}" data-j="${j}"`,"secondary")).join("")}</div></div>`).join("")}</div></section>`;
+      `<div class="grid two">${labels.map((l,i)=>`<div class="card"><div class="eyebrow">Режим ${i+1}</div><h3>${l}</h3><p class="muted">${descriptions[i]}</p>${button("Открыть","v2-mode",`data-i="${i}"`,"secondary")}</div>`).join("")}</div><section class="section"><h2>Самостоятельная практика · ${all.length} ситуаций</h2><p class="muted">Доступна независимо от подключения ИИ.</p><div class="list">${chapters.map((c,i)=>`<div class="card"><div class="eyebrow">Глава ${i+1}</div><h3>${esc(c.title)}</h3><div class="actions">${c.cases.map((s,j)=>button(esc(s.title)+(state.cases[i+"-"+j]!==undefined?" ✓":""),"case",`data-i="${i}" data-j="${j}"`,"secondary")).join("")}</div></div>`).join("")}</div></section>`;
   };
   exercise=function(){
     const html=oldExercise(),s=chapters[chapter].cases[caseId],idx=chapter*2+caseId;
-    const prompt=follow[idx]||"Что в этой ситуации действительно зависит от тебя? Какие последствия выбранного решения нужно учесть и какой следующий шаг будет безопасным?";
-    return html+(selected>=0?`<div class="card section"><div class="eyebrow">Следующий шаг</div><h3>${esc(prompt)}</h3><p class="muted">Ответь себе или сравни другую стратегию. Не нужно сохранять личные подробности.</p></div>`:"")+(chapter!==10?`<div class="actions">${button("Попробовать свои слова с ИИ","v2-case-ai",`data-i="${chapter}" data-j="${caseId}"`,"secondary")}</div>`:"");
+    const prompt=(caseId<2?follow[idx]:null)||"Что в этой ситуации действительно зависит от тебя? Какие последствия выбранного решения нужно учесть и какой следующий шаг будет безопасным?";
+    return html+(selected>=0?`<div class="card section"><div class="eyebrow">Следующий шаг</div><h3>${esc(prompt)}</h3><p class="muted">Ответь себе или сравни другую стратегию. Не нужно сохранять личные подробности.</p></div>`:"")+(!s.safety?`<div class="actions">${button("Попробовать свои слова с ИИ","v2-case-ai",`data-i="${chapter}" data-j="${caseId}"`,"secondary")}</div>`:"");
   };
   modeView=function(){
     const i=ai.mode,s=ai.status,available=Boolean(s?.available),quota=s?.remaining,canSend=available&&ai.consent&&!ai.busy&&!ai.done&&quota!==0;
