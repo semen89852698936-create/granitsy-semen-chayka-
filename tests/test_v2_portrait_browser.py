@@ -164,7 +164,7 @@ def run():
                 page.locator('[data-dialogue-next]').click()
                 page.locator('[data-dialogue-choice]').nth(0).click()
                 page.locator('[data-dialogue-next]').click()
-                expect(page.locator('[data-dialogue-result]')).to_contain_text("индивидуальный разбор")
+                expect(page.locator('[data-dialogue-result]')).to_contain_text("Индивидуальный разбор пока не подключён")
                 assert page.locator('[data-dialogue-task]').count() == 0
                 nav("Мой портрет")
                 expect(report).to_contain_text("Мне трудно объяснить своё решение")
