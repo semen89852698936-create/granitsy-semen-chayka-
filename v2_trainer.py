@@ -194,7 +194,8 @@ def model_reply(data):
     "response_format": {"type": "json_schema", "json_schema": {"name": "course_v2", "schema": SCHEMA}}}
     req = Request(ENDPOINT, data=json.dumps(payload, ensure_ascii=False).encode("utf-8"),
                   headers={"Authorization": "Api-Key "+key, "OpenAI-Project": folder,
-                           "Content-Type": "application/json", "Accept": "application/json"}, method="POST")
+                           "Content-Type": "application/json", "Accept": "application/json",
+                           "x-data-logging-enabled": "false"}, method="POST")
     with urlopen(req, timeout=40) as res:
         raw = json.load(res)
     return json.loads(raw["choices"][0]["message"]["content"])
