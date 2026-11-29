@@ -1,6 +1,8 @@
 import unittest
 import re
 import json
+import tempfile
+from pathlib import Path
 from unittest.mock import patch
 from flask import Flask
 import v2_trainer as v2
@@ -40,6 +42,40 @@ class V2Test(unittest.TestCase):
             self.assertEqual(self.client.get("/v2/exercises").status_code, 200)
             self.assertEqual(self.client.get("/v2/client.js").status_code, 200)
             self.assertFalse(self.client.get("/api/v2/status").json["available"])
+    def test_owner_mode_is_closed_by_default(self):
+        with patch.dict("os.environ", {"V2_OWNER_TEST_ENABLED": "0"}):
+            self.assertEqual(self.client.get("/v2/owner-test").status_code, 404)
+
+    def test_owner_mode_auth_budget_and_safety(self):
+        with tempfile.TemporaryDirectory() as temp:
+            env = {"V2_OWNER_TEST_ENABLED": "1", "V2_OWNER_TEST_SECRET": "test-only-" + "x"*40,
+                   "YANDEX_API_KEY": "not-a-real-key", "YANDEX_FOLDER_ID": "fake",
+                   "PAYWALL_ENABLED": "0", "VERCEL": "0",
+                   "V2_OWNER_TEST_DB": str(Path(temp) / "quota.sqlite")}
+            with patch.dict("os.environ", env), patch.object(v2, "model_reply") as model:
+                self.assertFalse(self.client.get("/api/v2/status").json["available"])
+                self.assertEqual(self.call().status_code, 401)
+                model.assert_not_called()
+                self.assertEqual(self.client.post("/v2/owner-test", data={"secret": env["V2_OWNER_TEST_SECRET"]}).status_code, 403)
+                res = self.client.post("/v2/owner-test", base_url="https://localhost",
+                    headers={"Origin": "https://localhost"}, data={"secret": env["V2_OWNER_TEST_SECRET"]})
+                self.assertEqual(res.status_code, 302)
+                self.assertIn("HttpOnly", res.headers["Set-Cookie"])
+                self.assertIn("Secure", res.headers["Set-Cookie"])
+                self.assertEqual(self.client.get("/api/v2/status", base_url="https://localhost").json["remaining"], 18)
+                model.return_value = {**{k:"Учебный ответ" for k in v2.KEYS}, "safety":False}
+                for n in range(18):
+                    r = self.client.post("/api/v2/chat", base_url="https://localhost", json=self.base)
+                    self.assertEqual(r.status_code, 200)
+                    self.assertEqual(r.json["remaining"], 17-n)
+                self.assertEqual(self.client.post("/api/v2/chat", base_url="https://localhost", json=self.base).status_code, 429)
+                self.assertEqual(model.call_count, 18)
+                res = self.client.post("/api/v2/chat", base_url="https://localhost", json={**self.base, "unsafe": True})
+                self.assertTrue(res.json["safety"])
+                self.assertEqual(model.call_count, 18)
+                with patch.dict("os.environ", {"PAYWALL_ENABLED":"1"}):
+                    self.assertFalse(v2.owner.enabled())
+
     def test_requires_consent(self):
         self.assertEqual(self.call(consent=False).status_code, 400)
     def test_unknown_case(self):
