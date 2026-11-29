@@ -44,9 +44,14 @@ def response(payload, code=200):
 def email_for_request():
     return paid.session_email(request.cookies.get(paid.COOKIE_NAME, ""))
 
+def ai_edition():
+    # Standalone course is the default; activating AI requires a deliberate future edition switch.
+    return os.getenv("V2_AI_EDITION") == "1"
+
 def configured():
     return (
-        os.getenv("V2_LIVE_ENABLED") == "1"
+        ai_edition()
+        and os.getenv("V2_LIVE_ENABLED") == "1"
         and bool(os.getenv("YANDEX_API_KEY", "").strip())
         and bool(os.getenv("YANDEX_FOLDER_ID", "").strip())
         and paid.enabled()
@@ -78,10 +83,14 @@ def client():
 
 @bp.route("/v2/owner-test", methods=["GET", "POST"])
 def owner_login():
+    if not ai_edition():
+        return response({"error": "Самостоятельная версия курса."}, 404)
     return owner.login()
 
 @bp.get("/api/v2/status")
 def status():
+    if not ai_edition():
+        return response({"available": False, "edition": "standalone", "reason": "Самостоятельная версия курса.", "paid": paid.enabled()})
     try:
         if owner.enabled():
             if not owner.authorized():
@@ -220,6 +229,8 @@ def normalize(result, data):
 
 @bp.post("/api/v2/chat")
 def chat():
+    if not ai_edition():
+        return response({"error": "Самостоятельная версия курса не использует внешние модели."}, 503)
     origin = request.headers.get("Origin", "")
     if (origin and urlsplit(origin).netloc != request.host) or request.headers.get("Sec-Fetch-Site", "same-origin") not in ("same-origin", "none"):
         return response({"error": "Недопустимый источник запроса."}, 403)
