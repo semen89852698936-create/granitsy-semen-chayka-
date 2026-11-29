@@ -33,6 +33,17 @@ class V2Test(unittest.TestCase):
         self.assertTrue(all(t["instruction"] and t["check"] and t["duration"] for t in tasks))
         self.assertTrue(all(t.get("safety") for t in data["chapters"][10]["tasks"]))
         self.assertEqual(sum(t.get("level") == "advanced" for t in tasks), 72)
+        self.assertTrue(all(t["result"]["purpose"] and t["result"]["question"] for t in tasks))
+        self.assertTrue(all(len(t["result"]["choices"]) == 3 for t in tasks))
+        choices = [o for t in tasks for o in t["result"]["choices"]]
+        self.assertTrue(all(o["label"] and o["comment"] and o["next"] for o in choices))
+        self.assertEqual(len({o["comment"] for o in choices}), 360)
+        self.assertEqual(len({o["next"] for o in choices}), 360)
+        self.assertTrue(all(len({o["label"] for o in t["result"]["choices"]}) == 3 for t in tasks))
+        self.assertIn("Здесь 48 базовых упражнений и 72 углублённых. Это не тест на правильность, это глубокий саморазбор. Начинай с основ и выбирай дополнительные задания по своим потребностям.", html)
+        self.assertIn("data-task-result", html)
+        self.assertIn("Рекомендация и следующий шаг", html)
+
         for i, chapter in enumerate(data["chapters"]):
             self.assertEqual([t["id"] for t in chapter["tasks"]], [f"{i}-{j}" for j in range(10)])
             self.assertTrue(all(t.get("level") != "advanced" for t in chapter["tasks"][:4]))
