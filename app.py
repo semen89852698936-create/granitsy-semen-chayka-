@@ -70,6 +70,9 @@ def _set_quota(response, count: int):
 
 
 def active_provider():
+    # Owner stand must not expose the legacy public AI endpoint.
+    if os.getenv('V2_OWNER_TEST_ENABLED') == '1':
+        return None, None
     # Explicit provider choice lets the Russian deployment use Yandex without
     # removing credentials for existing Vercel/Gemini deployments.
     choice = os.environ.get('AI_PROVIDER', '').strip().lower()
