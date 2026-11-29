@@ -96,3 +96,14 @@ run("state.survey={};state.reflections={};state.drafts={};state.cases={};state.a
 assert.match(run("portraitReport()"),/Первая запись/);
 assert.match(run("portraitReport()"),/Новая запись/);
 console.log('Cumulative portrait: source coverage, mixed observations, cross-topic hypotheses, fictional/real distinction, safety, escaping and history checked.');
+
+
+run("state.survey={};state.reflections={};state.reflectionAnswers={};state.drafts={};state.cases={};state.analysisLog=[]");
+run("setDraft('reflection:0',{choices:[1,2]})");
+assert.match(run("portraitReport()"),/Что означают выбранные уточнения/);
+assert.equal(run("chapters[0].selfReview.every((q,j)=>portraitReport().includes(esc(q.choices[[1,2][j]].comment))&&portraitReport().includes(esc(q.choices[[1,2][j]].next)))"),true);
+assert.equal(run("chapters.every((c,i)=>c.selfReview.every((q,j)=>q.choices.every((o,k)=>{const items=[{source:'Вопрос к себе',label:q.question,value:o.label,comment:o.comment,next:o.next}];const normal=portraitSelfReviewHTML(items,false),safe=portraitSelfReviewHTML(items,true);return normal.includes(esc(o.comment))&&normal.includes(esc(o.next))&&safe.includes(esc(o.comment))&&!safe.includes('Следующий шаг:')})))"),true);
+run("setDraft('reflection:2',{choices:[3,3]})");
+assert.doesNotMatch(run("portraitReport()"),/Следующий шаг:<\/strong>/);
+assert.match(run("portraitSelfReviewHTML([{source:'Вопрос к себе',label:'<script>',value:'<b>',comment:'<img>',next:'<iframe>'}],false)"),/&lt;img&gt;/);
+console.log('Individual reflection comments and next steps for all answer branches, safety suppression and escaping checked.');
