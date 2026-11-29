@@ -132,6 +132,46 @@ def run():
                 fit()
                 report.locator("details > summary").first.click()
                 fit()
+                # 8. Five options and own answer in all chapter question surfaces.
+                fresh()
+                for i in range(12):
+                    page.evaluate(f"chapter={i};go('lesson')")
+                    assert page.locator('[data-main-reflection]').count() == 5
+                    for j in range(2):
+                        assert page.locator(f'input[name="reflection-q{j}"]').count() == 5
+                        assert page.locator(f'[data-own-key="review:{i}:{j}"]').count() == 1
+                    for j in range(10):
+                        assert page.locator(f'[data-task-result="{i}-{j}"]').count() == 5
+                        assert page.locator(f'[data-own-key="task:{i}-{j}"]').count() == 1
+                    page.evaluate(f"chapter={i};caseId=0;selected=-1;go('exercise')")
+                    assert page.locator('[data-action="option"]').count() == 5
+                    page.locator('[data-action="option"]').nth(4).click()
+                    assert page.locator('[data-case-feedback]').is_visible()
+                    assert page.locator('[data-written-target="follow-answer"]').count() == 5
+                page.evaluate("chapter=0;caseId=0;selected=4;go('exercise')")
+                own = page.locator('[data-own-key="case:0-0"]')
+                own.locator("xpath=ancestor::details[1]/summary").click()
+                own.fill("Учебный собственный ответ")
+                assert stored()["drafts"]["own:case:0-0"]["text"] == "Учебный собственный ответ"
+                assert stored()["drafts"]["case:0-0"]["choice"] == -1
+                assert page.locator("[data-case-feedback]").is_hidden()
+                page.locator('[data-action="option"]').first.click()
+                assert stored()["drafts"]["own:case:0-0"]["active"] is False
+                nav("Мой портрет")
+                assert page.locator('[data-own-key^="survey:"]').count() == 30
+                assert page.locator('[data-written-target^="map-"]').count() == 40
+                for j in range(2):
+                    assert page.locator(f'input[name="map-q{j}"]').count() == 5
+                for i in range(3):
+                    page.evaluate(f"mode={i};go('mode')")
+                    assert page.locator('[data-written-target^="guide-"]').count() == 30
+                    for j in range(2):
+                        assert page.locator(f'input[name="guide-q{j}"]').count() == 5
+                    assert page.locator(f'[data-own-key^="guide:{i}:"]').count() == 2
+                nav("Дневник")
+                for j in range(1,4):
+                    assert page.locator(f'[data-written-target="j{j}"]').count() == 5
+                print(f"PASS: chapter question surfaces and custom answer interaction; map, guides and journal at {width}x{height}")
                 assert not errors, errors
                 print(f"PASS: seven synthetic profile paths, Chromium {width}x{height}, no page errors or document overflow")
                 context.close()
