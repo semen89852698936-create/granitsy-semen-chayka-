@@ -55,9 +55,7 @@
   modeView=function(){
     const g=guides[mode]||guides[0],d=draft(guideKey());
     return '<button class="back" data-action="go" data-v="practice">← Тренажёр</button>'+title("Самостоятельная работа",g.title,g.desc)+
-      '<div class="card"><p class="muted">Запиши ответы на все вопросы, затем выбери подходящие варианты уточнений. Ответы и разбор сохраняются в дневнике этого браузера без шифрования. Не указывай имена и чувствительные сведения; на общем или контролируемом устройстве лучше не проходить личный разбор. Можно выйти из задания.</p>'+
-      '<label class="day"><input type="checkbox" id="guide-unsafe"><span>Есть угрозы, насилие, преследование, опасное давление или небезопасно продолжать.</span></label>'+
-      '<div class="notice" id="guide-safety" hidden>Прекрати упражнение. По возможности обратись за независимой поддержкой безопасным способом. При непосредственной угрозе обращайся в местные экстренные службы, если это безопасно.</div>'+
+      '<div class="card">'+
       '<div id="guide-work">'+guideFields(g)+'<h3>Уточни свои наблюдения</h3>'+guideQuestions()+
       '<div class="actions">'+button("Получить разбор и рекомендации","guide-review")+button("Очистить ответы","guide-clear","","secondary")+'</div><div id="guide-result" aria-live="polite">'+(d.finished?guideSummary(g,d.finished.answers,d.finished.choices):'')+'</div></div></div>';
   };
@@ -67,7 +65,6 @@
     const b=e.target.closest("[data-action]");if(!b||view!=="mode")return;
     if(b.dataset.action==="guide-clear"&&confirm("Очистить текущие ответы? Сохранённые разборы останутся в дневнике."))clearGuide();
     if(b.dataset.action==="guide-review"){
-      if(document.getElementById("guide-unsafe")?.checked)return;
       const g=guides[mode]||guides[0],panel=document.getElementById("guide-result");
       const answers=g.fields.map((f,i)=>({label:f[0],value:document.getElementById("guide-"+i).value.trim()}));
       const r=guideReviews[mode],choices=r.map((q,i)=>{const x=document.querySelector('input[name="guide-q'+i+'"]:checked');return x?q.o[Number(x.value)]:currentOwn(guideKey()+':'+i).trim()?[currentOwn(guideKey()+':'+i),'Свой ответ сохранён без автоматической интерпретации.','Индивидуальный разбор пока не подключён.',-1]:null});
@@ -80,10 +77,6 @@
   document.addEventListener("change",e=>{
     if(view!=="mode")return;
     const m=e.target.name?.match(/^guide-q(\d+)$/);if(m){deactivateOwn(guideKey()+':'+m[1]);setDraft(guideKey(),{['q'+m[1]]:Number(e.target.value),finished:null});document.getElementById("guide-result").innerHTML="";return}
-    if(e.target.id!=="guide-unsafe")return;
-    if(e.target.checked)clearGuide();
-    document.getElementById("guide-work").hidden=e.target.checked;
-    document.getElementById("guide-safety").hidden=!e.target.checked;
   });
   // A read-only catalogue for browsing all scenarios independently of the course route.
   const catalogue={query:"",chapter:"all"};
