@@ -51,14 +51,14 @@ class V2Test(unittest.TestCase):
         reviews = [c["selfReview"] for c in data["chapters"]]
         self.assertEqual([len(q) for q in reviews], [2] * 12)
         answers = [o for review in reviews for q in review for o in q["choices"]]
-        self.assertEqual(len(answers), 94)
-        self.assertEqual(len({o["comment"] for o in answers}), 94)
-        self.assertEqual(len({o["next"] for o in answers}), 94)
+        self.assertEqual(len(answers), 120)
+        self.assertEqual(len({o["comment"] for o in answers}), 120)
+        self.assertEqual(len({o["next"] for o in answers}), 120)
         for c in data["chapters"]:
             ids = {t["id"] for t in c["tasks"]}
             for q in c["selfReview"]:
                 self.assertTrue(q["question"])
-                self.assertGreaterEqual(len(q["choices"]), 3)
+                self.assertEqual(len(q["choices"]), 5)
                 self.assertEqual(len({o["label"] for o in q["choices"]}), len(q["choices"]))
                 self.assertTrue(all(o["label"] and o["comment"] and o["next"] and (o["task"] is None or o["task"] in ids) for o in q["choices"]))
         self.assertEqual(reviews[2][0]["choices"][0]["label"], "Меня перестанут любить или отвергнут")
