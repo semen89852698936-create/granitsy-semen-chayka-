@@ -29,7 +29,7 @@ const portraitModel={"themes":[["Слышать себя","Собственны�
 const portraitFrequency=['Никогда','Редко','Иногда','Часто','Почти всегда'];
 function portraitEvidence(){const out=chapters.map((c,i)=>({i,signals:[],lessons:[],texts:[],cases:[],history:[]}));
  const add=(i,source,label,value,kind,key,comment='',next='')=>{if(out[i])out[i].signals.push({source,label,value,kind,key,comment,next})};
- Object.entries(state.survey||{}).forEach(([k,v])=>{const j=Number(k);if(!Number.isInteger(j)||!questions[j]||!Number.isInteger(v)||v<0||v>4)return;const positive=reverse.includes(j);const kind=v===2?'C':positive?(v>=3?'R':'F'):(v>=3?'F':'R');add(mapping[j],'Опросник',questions[j],portraitFrequency[v],kind,'survey:'+j)});
+ Object.entries(state.survey||{}).forEach(([k,v])=>{const j=Number(k);if(!Number.isInteger(j)||!questions[j]||!Number.isInteger(v)||v<0||v>4)return;const positive=reverse.includes(j);const kind=v===2?'C':positive?(v>=3?'R':'F'):(v>=3?'F':'R');add(j===8?3:mapping[j],'Опросник',questions[j],portraitFrequency[v],kind,'survey:'+j)});
  chapters.forEach((c,i)=>{
   const vals=reflectionSelection(i);const saved=draft('reflection:'+i).choices||vals;
   if(typeof state.reflections?.[i]==='string'&&state.reflections[i].trim())out[i].texts.push({label:c.reflection,value:state.reflections[i]});
