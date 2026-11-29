@@ -9,6 +9,9 @@ import v2_trainer as v2
 
 class V2Test(unittest.TestCase):
     def setUp(self):
+        edition = patch.dict("os.environ", {"V2_AI_EDITION":"1"})
+        edition.start()
+        self.addCleanup(edition.stop)
         app = Flask(__name__, static_folder=None)
         app.register_blueprint(v2.bp)
         self.client = app.test_client()
@@ -75,6 +78,20 @@ class V2Test(unittest.TestCase):
                 self.assertEqual(model.call_count, 18)
                 with patch.dict("os.environ", {"PAYWALL_ENABLED":"1"}):
                     self.assertFalse(v2.owner.enabled())
+
+    def test_standalone_edition(self):
+        with patch.dict("os.environ", {"V2_AI_EDITION":"0"}), patch.object(v2, "model_reply") as model:
+            self.assertEqual(self.client.get("/api/v2/status").json["edition"], "standalone")
+            self.assertEqual(self.client.get("/v2/owner-test").status_code, 404)
+            self.assertEqual(self.call().status_code, 503)
+            self.assertEqual(self.call(unsafe=True).status_code, 503)
+            model.assert_not_called()
+        js = (v2.ROOT / "client.js").read_text(encoding="utf-8")
+        self.assertNotRegex(js, r"\bfetch\s*\(")
+        self.assertIn("Разбор своей ситуации", js)
+        self.assertIn("Репетиция разговора", js)
+        self.assertIn("guide-unsafe", js)
+        self.assertIn("catalogueView", js)
 
     def test_requires_consent(self):
         self.assertEqual(self.call(consent=False).status_code, 400)
