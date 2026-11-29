@@ -19,6 +19,7 @@ class V2Test(unittest.TestCase):
         self.assertTrue(all(f'{i}-{j}' in cases for i in range(12) for j in range(10)))
         with patch.object(v2.paid, "enabled", return_value=False):
             self.assertEqual(self.client.get("/v2").status_code, 200)
+            self.assertEqual(self.client.get("/v2/cases").status_code, 200)
             self.assertEqual(self.client.get("/v2/client.js").status_code, 200)
             self.assertFalse(self.client.get("/api/v2/status").json["available"])
     def test_requires_consent(self):
