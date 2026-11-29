@@ -1,4 +1,6 @@
 import unittest
+import re
+import json
 from unittest.mock import patch
 from flask import Flask
 import v2_trainer as v2
@@ -17,9 +19,18 @@ class V2Test(unittest.TestCase):
         self.assertEqual(len({c['title'] for c in cases.values()}), 120)
         self.assertTrue(all(len(c['options']) == 4 for c in cases.values()))
         self.assertTrue(all(f'{i}-{j}' in cases for i in range(12) for j in range(10)))
+        html = (v2.ROOT / "index.html").read_text(encoding="utf-8")
+        data = json.loads(re.search(r"const data=(\{.*?\});\s*const \{chapters", html, re.S).group(1))
+        self.assertEqual([len(c["tasks"]) for c in data["chapters"]], [4] * 12)
+        tasks = [t for c in data["chapters"] for t in c["tasks"]]
+        self.assertEqual(len({t["id"] for t in tasks}), 48)
+        self.assertEqual(len({t["title"] for t in tasks}), 48)
+        self.assertTrue(all(t["instruction"] and t["check"] and t["duration"] for t in tasks))
+        self.assertTrue(all(t.get("safety") for t in data["chapters"][10]["tasks"]))
         with patch.object(v2.paid, "enabled", return_value=False):
             self.assertEqual(self.client.get("/v2").status_code, 200)
             self.assertEqual(self.client.get("/v2/cases").status_code, 200)
+            self.assertEqual(self.client.get("/v2/exercises").status_code, 200)
             self.assertEqual(self.client.get("/v2/client.js").status_code, 200)
             self.assertFalse(self.client.get("/api/v2/status").json["available"])
     def test_requires_consent(self):
