@@ -20,12 +20,13 @@ const run=s=>vm.runInContext(s,ctx);
 const click=(selector,dataset={})=>{const b={dataset};for(const fn of events.click)fn({target:{closest:s=>s===selector?b:null}})};
 
 run("chapter=1;go('lesson')");
-assert.match(app.innerHTML,/В какой области жизни тебе труднее всего обозначать личные границы/);
+assert.match(app.innerHTML,/В какой области жизни мне труднее всего обозначать личные границы/);
 assert.doesNotMatch(app.innerHTML,/Сохранить заметку/);
 assert.equal(run("chapterDialogues.length"),12);
+assert.equal(run("chapterDialogues.every(c=>c.questions.every(q=>!/(?:^|\\\\s)(ты|тебе|тебя|твой|твоего|твоими|твоей|ваши|ваших)(?:\\\\s|[?.,]|$)/i.test(q.q)))"),true);
 assert.equal(run("chapterDialogues.every(m=>m.questions.length===3&&m.questions.every(q=>q.options.length===5&&new Set(q.options.map(o=>o.label)).size===5))"),true);
 run("dialogueSaveAnswer(1,{choice:0});setDraft(dialogueKey(1),{step:1});render()");
-assert.match(app.innerHTML,/Что мешает тебе обозначить свою границу/);
+assert.match(app.innerHTML,/Что мешает мне обозначить свою границу/);
 assert.match(app.innerHTML,/Твой предыдущий ответ/);
 run("dialogueSaveAnswer(1,{choice:0});setDraft(dialogueKey(1),{step:2});dialogueSaveAnswer(1,{choice:0});dialogueFinish(1);render()");
 assert.match(app.innerHTML,/Твой общий разбор/);
