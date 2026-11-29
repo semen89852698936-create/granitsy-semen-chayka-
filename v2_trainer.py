@@ -12,6 +12,7 @@ from urllib.request import Request, urlopen
 
 from flask import Blueprint, jsonify, request, send_file, redirect
 import paid_access as paid
+import v2_owner_test as owner
 
 bp = Blueprint("v2", __name__)
 ROOT = Path(__file__).resolve().parent / "v2"
@@ -75,9 +76,18 @@ def home():
 def client():
     return send_file(ROOT / "client.js", mimetype="application/javascript")
 
+@bp.route("/v2/owner-test", methods=["GET", "POST"])
+def owner_login():
+    return owner.login()
+
 @bp.get("/api/v2/status")
 def status():
     try:
+        if owner.enabled():
+            if not owner.authorized():
+                return response({"available": False, "paid": False, "owner_login": True, "reason": "Закрытый тест: войди как владелец проекта."})
+            remaining = owner.remaining()
+            return response({"available": remaining > 0, "paid": False, "owner_test": True, "provider": "Yandex AI Studio", "remaining": remaining, "reason": "Тестовый лимит исчерпан." if not remaining else ""})
         if not configured():
             return response({"available": False, "reason": "Живой ИИ пока не включён. Все самостоятельные упражнения доступны.", "paid": paid.enabled()})
         email = email_for_request()
@@ -222,6 +232,20 @@ def chat():
         # No network call, no credit used.
         return response({"safety": True, "reaction": "", "observation": SAFE_TEXT,
                          "tradeoff": "", "alternative": "", "reflection": "", "done": True})
+    if owner.enabled():
+        if not owner.authorized():
+            return response({"error": "Требуется вход владельца."}, 401)
+        try:
+            allowed, remaining = owner.reserve()
+        except Exception:
+            return response({"error": "Тестовый лимит недоступен."}, 503)
+        if not allowed:
+            return response({"error": "Тестовый лимит исчерпан.", "remaining": 0}, 429)
+        try:
+            result = normalize(model_reply(data), data)
+        except Exception:
+            return response({"error": "Yandex AI Studio не вернул корректный ответ. Проверь настройки и журнал.", "remaining": remaining}, 502)
+        return response({**result, "remaining": remaining, "owner_test": True})
     if not configured():
         return response({"error": "Живой ИИ пока не подключён."}, 503)
     try:
