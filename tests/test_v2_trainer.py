@@ -68,7 +68,8 @@ class V2Test(unittest.TestCase):
         self.assertIn("data-reflection-submit", html)
         self.assertIn("data-reflection-exercise", html)
         self.assertIn("function portraitMap()", html)
-        self.assertIn("map-unsafe", html)
+        self.assertNotIn("map-unsafe", html)
+        self.assertIn("function portraitSafety", html)
         with patch.object(v2.paid, "enabled", return_value=False):
             self.assertEqual(self.client.get("/v2").status_code, 200)
             self.assertEqual(self.client.get("/v2/cases").status_code, 200)
@@ -120,7 +121,10 @@ class V2Test(unittest.TestCase):
         self.assertNotRegex(js, r"\bfetch\s*\(")
         self.assertIn("Разбор своей ситуации", js)
         self.assertIn("Репетиция разговора", js)
-        self.assertIn("guide-unsafe", js)
+        self.assertNotIn("guide-unsafe", js)
+        self.assertIn("safeFollowChoices", js)
+        self.assertIn("case-save", js)
+        self.assertIn("case-continue", js)
         self.assertIn("catalogueView", js)
 
     def test_requires_consent(self):
