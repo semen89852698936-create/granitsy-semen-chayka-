@@ -158,6 +158,31 @@ def run():
                     assert page.locator('[data-written-target="follow-answer"]').count() == 5
                 nav("Мой путь")
                 expect(page.get_by_text("Самоанализ завершён: 12/12", exact=True)).to_be_visible()
+                # Case completion must follow both answers; archived once, editable after reload.
+                page.evaluate("chapter=0;caseId=0;selected=-1;go('exercise')")
+                page.locator('[data-action="option"]').first.click()
+                assert page.locator('[data-action="case-save"]').count() == 0
+                assert not any(r["key"] == "case:0-0" for r in stored()["analysisLog"])
+                page.locator('[data-written-target="follow-answer"]').first.click()
+                expect(page.locator('[data-case-result]')).to_contain_text("Рекомендация")
+                page.locator('[data-action="case-save"]').click()
+                row = stored()["analysisLog"][0]
+                assert row["key"] == "case:0-0" and len(row["answers"]) == 2
+                assert len(row["comments"]) == 2 and row["steps"]
+                expect(page.locator('[data-action="case-continue"]')).to_be_visible()
+                page.reload()
+                page.evaluate("chapter=0;caseId=0;selected=draft('case:0-0').choice;go('exercise')")
+                expect(page.locator('[data-action="case-continue"]')).to_be_visible()
+                page.locator('#follow-answer').fill("Собственное учебное наблюдение")
+                expect(page.locator('[data-case-result]')).to_contain_text("Индивидуальный разбор пока не подключён")
+                page.locator('[data-action="case-save"]').click()
+                assert len([r for r in stored()["analysisLog"] if r["key"] == "case:0-0"]) == 2
+                page.locator('[data-action="case-continue"]').click()
+                assert page.locator('[data-case-follow]').count() == 0
+                nav("Мой портрет")
+                expect(report).to_contain_text("Собственное учебное наблюдение")
+                nav("Дневник")
+                expect(page.locator("details").filter(has_text="Собственное учебное наблюдение").first).to_have_count(1)
                 # 9. Chapter 2: answer dependency, own text, safety, saved portrait.
                 page.evaluate("chapter=1;go('lesson')")
                 page.locator('[data-dialogue-edit]').click()
