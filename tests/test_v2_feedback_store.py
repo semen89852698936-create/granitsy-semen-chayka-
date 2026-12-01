@@ -102,6 +102,25 @@ class FeedbackTests(unittest.TestCase):
         self.assertEqual(self.call("POST", "/author/logout", {}, self.author).status_code, 200)
         self.assertEqual(self.call("GET", "/author/queue", client=self.author).status_code, 401)
 
+    def test_ai_draft_requires_consent_and_author_and_never_approves(self):
+        ordinary = self.create()
+        with patch.object(api.review_ai, "ready", return_value=True), patch.object(api.review_ai, "draft", return_value="Учебный черновик") as generate:
+            self.data = {**self.data, "request_id": "synthetic-request-ai-002", "ai_consent": True}
+            ai = self.create()
+            path = "/author/requests/" + ai + "/draft"
+            self.assertEqual(self.call("POST", path, {}).status_code, 401)
+            self.login()
+            self.assertEqual(self.call("POST", "/author/requests/"+ordinary+"/draft", {}, self.author).status_code, 409)
+            generate.assert_not_called()
+            self.assertEqual(self.call("POST", path, {}, self.author).json["draft"], "Учебный черновик")
+            generate.assert_called_once_with(api.source_catalog()[self.data["source"]], self.data["answer"])
+            self.assertEqual(self.call("GET", "/requests/"+ai).json["status"], "pending")
+            self.assertNotIn("signature", self.call("GET", "/requests/"+ai).json)
+            self.assertEqual(self.call("DELETE", "/requests/"+ai).status_code, 200)
+            self.assertEqual(self.call("POST", path, {}, self.author).status_code, 404)
+        with patch.object(api.review_ai, "ready", return_value=False):
+            self.assertEqual(self.call("POST", "/requests", self.data).status_code, 400)
+
     def test_delay_cancel_expire_and_encryption(self):
         id = self.create()
         with Session(self.engine) as db:

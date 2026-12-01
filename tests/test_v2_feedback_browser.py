@@ -34,7 +34,7 @@ def run():
                 path=path[len(prefix):]; code=200; data={}
                 if req.method in ("POST","DELETE"): posts.append((path,req.post_data_json if req.post_data else None))
                 if path=="/status":
-                    data={"policy_version":"test","retention_days":30,"safety":"Учебная форма не для срочной помощи.","privacy_url":"https://feedback.test/privacy"}
+                    data={"policy_version":"test","retention_days":30,"safety":"Учебная форма не для срочной помощи.","privacy_url":"https://feedback.test/privacy","external_ai":True}
                 elif path=="/sources": data={"items":[{"id":"follow:0-0","title":"Ситуация","question":"Следующий шаг?"}]}
                 elif path=="/requests" and req.method=="POST":
                     state["sent"]=True;data=DATA;code=201
@@ -50,7 +50,8 @@ def run():
                     if not state["logged"]: code=401;data={"error":"Требуется вход автора."}
                     else: data={"items":[DATA] if not state["approved"] else []}
                 elif path=="/author/requests/"+ID:
-                    data={"id":ID,"payload":{"source":"follow:0-0","answer":"Синтетический ответ"},"source_context":{"title":"Ситуация","question":"Следующий шаг?"},"approved":False}
+                    data={"id":ID,"payload":{"source":"follow:0-0","answer":"Синтетический ответ"},"source_context":{"title":"Ситуация","question":"Следующий шаг?"},"approved":False,"ai_draft_available":True}
+                elif path=="/author/requests/"+ID+"/draft": data={"draft":"Учебный черновик ИИ"}
                 elif path=="/author/requests/"+ID+"/approve": state["approved"]=True;data={"id":ID}
                 else: code=404;data={"error":"Не найдено"}
                 route.fulfill(status=code,content_type="application/json",body=json.dumps(data,ensure_ascii=False))
@@ -61,9 +62,11 @@ def run():
             page.locator("#send").click()
             assert not posts, posts
             page.locator("#consent").check()
+            page.locator("#ai-consent").check()
             page.locator("#send").click()
             expect(page.locator("#submitted")).to_have_text("Синтетический ответ")
             assert posts[-1][1]["consent"] is True
+            assert posts[-1][1]["ai_consent"] is True
             expect(page.locator("#signature")).to_be_empty()
             page.goto(BASE+"/v2/author")
             page.locator("#password").fill("synthetic")
@@ -71,6 +74,9 @@ def run():
             expect(page.locator("#cabinet")).to_be_visible()
             page.locator("#queue button").click()
             expect(page.locator("#answer")).to_have_text("Синтетический ответ")
+            page.locator("#generate-draft").click()
+            expect(page.locator("#reply")).to_have_value("Учебный черновик ИИ")
+            assert not state["approved"]
             page.locator("#reply").fill("Проверенный ответ")
             page.locator("#approve").click()
             assert not state["approved"]

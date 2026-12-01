@@ -29,7 +29,7 @@ if(document.body.dataset.role==="author"){
     current=id;$("detail").hidden=false;
     const c=d.source_context||{};$("context").textContent=[c.title,c.question,c.context].filter(Boolean).join("\n\n")||d.payload.source;
     $("answer").textContent=d.payload.answer;$("reply").value=d.reply||"";$("confirm").checked=false;$("invite").checked=false;
-    $("approve").disabled=!!d.approved;$("approve-form").hidden=!!d.approved;status("");
+    $("generate-draft").hidden=!d.ai_draft_available;$("approve").disabled=!!d.approved;$("approve-form").hidden=!!d.approved;status("");
   }
   $("login-form").addEventListener("submit",busy($("login-form").querySelector("button"),async()=>{
     await api("/author/login","POST",{password:$("password").value});$("password").value="";await load();status("");
@@ -38,6 +38,15 @@ if(document.body.dataset.role==="author"){
   $("logout").addEventListener("click",busy($("logout"),async()=>{await api("/author/logout","POST",{});current=null;$("reply").value="";$("answer").textContent="";$("context").textContent="";$("queue").replaceChildren();$("detail").hidden=true;$("cabinet").hidden=true;$("login").hidden=false;status("Выход выполнен.")}));
   $("prev").addEventListener("click",async()=>{offset=Math.max(0,offset-50);try{await load()}catch(e){status(e.message)}});
   $("next").addEventListener("click",async()=>{offset+=50;try{await load()}catch(e){status(e.message)}});
+  $("generate-draft").addEventListener("click",busy($("generate-draft"),async()=>{
+    const id=current;if(!id||$("generate-draft").hidden)return;
+    if($("reply").value.trim()&&!window.confirm("Заменить текущий текст новым черновиком?"))return;
+    $("confirm").checked=false;status("Готовим черновик…");
+    const result=await api("/author/requests/"+encodeURIComponent(id)+"/draft","POST",{});
+    if(current!==id||$("approve-form").hidden)return;
+    $("reply").value=result.draft;$("confirm").checked=false;status("Черновик готов. Проверь и отредактируй его перед одобрением.");
+  }));
+  $("reply").addEventListener("input",()=>{$("confirm").checked=false});
   $("approve-form").addEventListener("submit",busy($("approve"),async()=>{
     if(!current||!$("confirm").checked)return;
     await api("/author/requests/"+encodeURIComponent(current)+"/approve","POST",{text:$("reply").value,confirm:true,consultation_invited:!$("invite-row").hidden&&$("invite").checked});
@@ -45,6 +54,7 @@ if(document.body.dataset.role==="author"){
   }));
   load().catch(e=>{if(e.code!==401)status(e.message)});
 }else{
+  let externalAI=false;
   let transfer=null;try{const raw=sessionStorage.getItem("granitsy-feedback-transfer");sessionStorage.removeItem("granitsy-feedback-transfer");if(raw)transfer=JSON.parse(raw)}catch{}
   async function load(){const r=await api("/requests");items(r.items,open)}
   async function open(id){const r=await api("/requests/"+encodeURIComponent(id));current=id;$("detail").hidden=false;$("submitted").textContent=r.answer||"";$("review").textContent=r.text||r.message||labels[r.status]||r.status;$("signature").textContent=r.signature||"";$("invite").hidden=!(r.consultation_invited&& !$("consult-link").hidden);$("cancel").hidden=r.status==="cancelled";}
@@ -56,10 +66,11 @@ if(document.body.dataset.role==="author"){
   $("send-form").addEventListener("submit",busy($("send"),async()=>{
     if(!policy||!$("consent").checked)return;
     const payload={source:$("source").value,answer:$("answer").value.trim(),consent:true,policy_version:policy,urgent:false};
+    if(externalAI&&$("ai-consent").checked)payload.ai_consent=true;
     const signature=JSON.stringify(payload);
     if(signature!==lastPayload){requestId=crypto.randomUUID();lastPayload=signature}
     const result=await api("/requests","POST",{...payload,request_id:requestId});
-    $("answer").value="";$("consent").checked=false;lastPayload=null;requestId=null;
+    $("answer").value="";$("consent").checked=false;$("ai-consent").checked=false;lastPayload=null;requestId=null;
     status("Ответ отправлен. Разбор появится здесь после авторского одобрения.");await load();await open(result.id);
   }));
   (async()=>{
@@ -67,7 +78,9 @@ if(document.body.dataset.role==="author"){
     policy=config.policy_version;
     $("consult-link").hidden=!config.consultations;
     $("safety").textContent=config.safety;
-    $("consent-text").textContent+=" Срок хранения на сервере: "+config.retention_days+" дней. Внешнему ИИ текст не передаётся.";
+    externalAI=config.external_ai===true;
+    $("ai-consent-row").hidden=!externalAI;$("ai-consent").disabled=!externalAI;
+    $("consent-text").textContent+=" Срок хранения на сервере: "+config.retention_days+" дней. "+(externalAI?"Передача в ИИ только с отдельного согласия.":"Внешнему ИИ текст не передаётся.");
     if(config.privacy_url){const u=new URL(config.privacy_url);if(u.protocol==="https:"){$("privacy").href=u.href;$("privacy").hidden=false}}
     for(const item of source.items){catalogue.set(item.id,item);const o=document.createElement("option");o.value=item.id;o.textContent=item.title+" · "+item.question;$("source").append(o)}
     const selected=new URLSearchParams(location.search).get("source");

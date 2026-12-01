@@ -16,6 +16,7 @@ from werkzeug.security import check_password_hash
 from cryptography.fernet import Fernet
 import paid_access as paid
 from v2_feedback_store import Store, Conflict
+import v2_feedback_ai as review_ai
 from v2_consultation import Consultations
 from v2_consultation_mail import ready as consultation_mail_ready
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
@@ -159,15 +160,19 @@ def guarded(role):
 @guarded("participant")
 def status(db, cfg, ts, actor):
     return reply({"available": True, "consultations": consultation_mail_ready(), "policy_version": cfg[4], "retention_days": cfg[5]//86400,
-                  "privacy_url": os.getenv("V2_FEEDBACK_PRIVACY_URL", ""), "safety": SAFETY, "external_ai": False})
+                  "privacy_url": os.getenv("V2_FEEDBACK_PRIVACY_URL", ""), "safety": SAFETY, "external_ai": review_ai.ready()})
 
 
 @bp.post("/requests")
 @guarded("participant")
 def create(db, cfg, ts, actor):
     d = body()
-    if set(d) != {"request_id", "source", "answer", "consent", "policy_version", "urgent"}:
+    required = {"request_id", "source", "answer", "consent", "policy_version", "urgent"}
+    if not required <= set(d) or set(d) - required - {"ai_consent"}:
         raise ValueError("Unexpected fields")
+    ai_consent = d.get("ai_consent", False)
+    if type(ai_consent) is not bool or (ai_consent and not review_ai.ready()):
+        raise ValueError("AI consent or service unavailable")
     if d["consent"] is not True or d["policy_version"] != cfg[4] or type(d["urgent"]) is not bool:
         raise ValueError("Consent required")
     if not isinstance(d["request_id"], str) or not ID.fullmatch(d["request_id"]):
@@ -181,7 +186,7 @@ def create(db, cfg, ts, actor):
         return reply({"error": SAFETY, "urgent": True, "submitted": False}, 422)
     if not db.allow("submit", actor, ts, 20, 86400):
         return reply({"error": "Достигнут дневной лимит отправки."}, 429)
-    result, created = db.create(actor, d["request_id"], d["source"], answer.strip(), ts, cfg[5], cfg[4], True)
+    result, created = db.create(actor, d["request_id"], d["source"], answer.strip(), ts, cfg[5], cfg[4], True, ai_consent=ai_consent)
     return reply(result, 201 if created else 200)
 
 
@@ -246,7 +251,35 @@ def author_detail(db, cfg, ts, actor, id):
     result = db.author_detail(id, ts)
     if result:
         result["source_context"] = source_catalog().get(result["payload"]["source"], {})
+        result["ai_draft_available"] = bool(review_ai.ready() and result["payload"].get("ai_consent") is True and result["policy"] == cfg[4] and not result["approved"])
     return reply(result) if result else reply({"error": "Обращение не найдено."}, 404)
+
+
+@bp.post("/author/requests/<id>/draft")
+@guarded("author")
+def author_draft(db, cfg, ts, actor, id):
+    if body() != {}:
+        raise ValueError("Unexpected fields")
+    if not review_ai.ready():
+        return reply({"error": "Подготовка черновика ИИ пока не подключена."}, 503)
+    result = db.author_detail(id, ts)
+    if not result:
+        return reply({"error": "Обращение не найдено."}, 404)
+    if result["approved"] or result["policy"] != cfg[4] or result["payload"].get("ai_consent") is not True:
+        return reply({"error": "Нет действующего согласия на обработку ИИ или ответ уже одобрен."}, 409)
+    context = source_catalog().get(result["payload"]["source"])
+    if not context:
+        return reply({"error": "Исходный вопрос не найден."}, 409)
+    if not db.allow("ai-draft", "global", ts, 20, 86400):
+        return reply({"error": "Достигнут дневной лимит черновиков."}, 429)
+    try:
+        text = review_ai.draft(context, result["payload"]["answer"])
+    except Exception:
+        return reply({"error": "Не удалось подготовить черновик. Можно написать разбор вручную."}, 503)
+    latest = db.author_detail(id, now())
+    if not latest or latest["approved"]:
+        return reply({"error": "Обращение изменилось или удалено."}, 409)
+    return reply({"draft": text})
 
 
 @bp.post("/author/requests/<id>/approve")

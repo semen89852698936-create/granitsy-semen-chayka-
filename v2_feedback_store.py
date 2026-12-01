@@ -115,12 +115,14 @@ class Store:
                 continue
         raise RuntimeError("Rate control unavailable")
 
-    def create(self, owner, request_id, source, answer, now, retention, policy, consent):
+    def create(self, owner, request_id, source, answer, now, retention, policy, consent, *, ai_consent=False):
         submit(now, consent)
         if retention <= 0 or not policy:
             raise ValueError("Invalid policy")
         key = self.digest("request", owner + ":" + request_id)
         payload = {"source": source, "answer": answer}
+        if ai_consent is True:
+            payload["ai_consent"] = True
         fingerprint = self.digest("payload", json.dumps([policy, payload], ensure_ascii=False, sort_keys=True))
         def existing(db):
             return db.execute(select(Entry).where(Entry.owner == owner, Entry.request_key == key)).scalar_one_or_none()
