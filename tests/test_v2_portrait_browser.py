@@ -146,7 +146,7 @@ def run():
                 report.locator("details > summary").first.click()
                 fit()
                 # All 180 choice-specific teaching notes must exist and differ.
-                assert page.evaluate("""() => dialogueTeaching.length===12 && dialogueTeaching.every(c=>c.length===3&&c.every(q=>q.length===5&&q.every(s=>s.length>60))) && new Set(dialogueTeaching.flat(2)).size===180""")
+                assert page.evaluate(r"""() => dialogueTeaching.length===12 && dialogueTeaching.every(c=>c.length===3&&c.every(q=>q.length===5&&q.every(s=>s.length>=330 && s.split("\n\n").length===4))) && new Set(dialogueTeaching.flat(2)).size===180""")
                 assert page.evaluate('() => dialogueTeaching[3].every(q=>q.every(s=>s.split("\\n\\n").length===4 && s.length>500))')
                 fresh()
                 page.evaluate("chapter=3;go('lesson')")
