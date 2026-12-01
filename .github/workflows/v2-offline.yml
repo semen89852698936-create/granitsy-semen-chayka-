@@ -24,6 +24,7 @@ jobs:
           python3 -m unittest discover -s tests -p 'test_v2_feedback_lifecycle.py' -v
           python3 -m unittest discover -s tests -p 'test_v2_feedback_store.py' -v
           python3 -m unittest discover -s tests -p 'test_v2_consultation.py' -v
+          python3 -m unittest discover -s tests -p 'test_v2_consultation_mail.py' -v
       - name: Verify browser JavaScript syntax
         run: |
           node --check v2/client.js

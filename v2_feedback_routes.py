@@ -17,6 +17,7 @@ from cryptography.fernet import Fernet
 import paid_access as paid
 from v2_feedback_store import Store, Conflict
 from v2_consultation import Consultations
+from v2_consultation_mail import ready as consultation_mail_ready
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 bp = Blueprint("individual_feedback", __name__, url_prefix="/api/v2/feedback")
@@ -80,18 +81,8 @@ def store(cfg):
 
 
 def consultation_settings():
-    if os.getenv("V2_CONSULTATIONS_ENABLED") != "1":
-        return None
-    try:
-        retention = int(os.getenv("V2_CONSULTATION_RETENTION_DAYS", ""))
-        duration = int(os.getenv("V2_CONSULTATION_DURATION_MINUTES", ""))
-        policy = os.getenv("V2_CONSULTATION_POLICY_VERSION", "")
-        url = urlsplit(os.getenv("V2_CONSULTATION_PRIVACY_URL", ""))
-        if not 1 <= retention <= 365 or duration != 30 or not re.fullmatch(r"[A-Za-z0-9_.-]{1,80}", policy) or url.scheme != "https" or not url.hostname or url.username or url.password:
-            return None
-        return retention*86400, duration, policy, url.geturl()
-    except (ValueError, TypeError):
-        return None
+    # Legacy calendar prototype retired by the author. Never enable it.
+    return None
 
 
 def reply(payload, status=200):
@@ -167,7 +158,7 @@ def guarded(role):
 @bp.get("/status")
 @guarded("participant")
 def status(db, cfg, ts, actor):
-    return reply({"available": True, "consultations": consultation_settings() is not None, "policy_version": cfg[4], "retention_days": cfg[5]//86400,
+    return reply({"available": True, "consultations": consultation_mail_ready(), "policy_version": cfg[4], "retention_days": cfg[5]//86400,
                   "privacy_url": os.getenv("V2_FEEDBACK_PRIVACY_URL", ""), "safety": SAFETY, "external_ai": False})
 
 
@@ -246,7 +237,7 @@ def queue(db, cfg, ts, actor):
     offset = int(request.args.get("offset", "0"))
     if not 0 <= offset <= 100000:
         raise ValueError("Offset")
-    return reply({"items": db.queue(ts, offset), "consultations": consultation_settings() is not None})
+    return reply({"items": db.queue(ts, offset), "consultations": consultation_mail_ready()})
 
 
 @bp.get("/author/requests/<id>")
@@ -267,7 +258,7 @@ def author_approve(db, cfg, ts, actor, id):
     if not isinstance(d["text"], str) or not d["text"].strip() or len(d["text"]) > 12000:
         raise ValueError("Reply")
     # Consultation availability is not configured in this stage. Never promise a session.
-    if type(d["consultation_invited"]) is not bool or (d["consultation_invited"] and consultation_settings() is None):
+    if type(d["consultation_invited"]) is not bool or (d["consultation_invited"] and not consultation_mail_ready()):
         raise ValueError("Consultations not configured")
     result = db.approve(id, ts, d["text"], d["consultation_invited"], author_verified=True)
     return reply(result) if result else reply({"error": "Обращение не найдено."}, 404)
@@ -458,14 +449,7 @@ def author_consultation_change(db,cfg,ts,actor,id):
 
 @ui.get("/v2/consultation")
 def consultation_page():
-    if settings() is None or consultation_settings() is None:
-        return reply({"error":"Недоступно."},404)
-    try:
-        if not paid.session_email(request.cookies.get(paid.COOKIE_NAME,"")):
-            return redirect("/")
-    except Exception:
-        return reply({"error":"Проверка доступа временно недоступна."},503)
-    return send_file(ROOT/"consultation.html",mimetype="text/html")
+    return redirect("/v2#consultation")
 
 
 @ui.get("/v2/author/consultations")

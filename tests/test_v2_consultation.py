@@ -77,8 +77,9 @@ class ConsultationTests(unittest.TestCase):
               "consent":True,"policy_version":"review-v1","urgent":False}
         id=self.call("POST","/requests",data).json["id"]
         self.login()
-        self.assertEqual(self.call("POST","/author/requests/"+id+"/approve",
-            {"text":"Учебный ответ","confirm":True,"consultation_invited":True},self.author).status_code,200)
+        with patch.object(api,"consultation_mail_ready",return_value=True):
+            self.assertEqual(self.call("POST","/author/requests/"+id+"/approve",
+                {"text":"Учебный ответ","confirm":True,"consultation_invited":True},self.author).status_code,200)
         self.assertNotIn("consultation_invited",self.call("GET","/requests/"+id).json)
         self.now+=3*3600
         self.assertTrue(self.call("GET","/requests/"+id).json["consultation_invited"])
@@ -86,8 +87,10 @@ class ConsultationTests(unittest.TestCase):
     def test_disabled(self):
         with patch.object(api,"consultation_settings",return_value=None):
             self.assertEqual(self.call("POST","/consultations",self.data).status_code,404)
-            self.assertEqual(self.client.get("/v2/consultation",base_url=URL).status_code,404)
-        for path in ("/v2/consultation","/v2/author/consultations"):
+            r=self.client.get("/v2/consultation",base_url=URL)
+            self.assertEqual(r.status_code,302)
+            self.assertTrue(r.location.endswith("/v2#consultation"))
+        for path in ("/v2/author/consultations",):
             r=self.client.get(path,base_url=URL)
             self.assertEqual(r.status_code,200)
             self.assertIn("no-store",r.headers["Cache-Control"]);r.close()

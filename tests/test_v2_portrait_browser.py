@@ -239,12 +239,33 @@ def run():
                 expect(consultation).to_have_text("☏Он-лайн консультация")
                 consultation.click()
                 expect(page.locator("h1.page")).to_have_text("Бесплатная онлайн-консультация")
-                expect(page.locator(".lede")).to_have_text("Запись пока не открыта.")
-                preview = page.locator("#consultation-preview")
+                expect(page.locator("#consult-status")).to_have_text("Запись пока не открыта.")
+                preview = page.locator("#consultation-mail")
                 expect(preview).to_contain_text("Консультация длится 30 минут, в удобное для вас время, бесплатно.")
-                expect(preview.locator("input").first).to_be_disabled()
+                expect(preview.locator('input[type="tel"]')).to_be_visible()
+                expect(preview.locator("select")).to_be_visible()
+                assert preview.locator('input[type="datetime-local"]').count() == 0
                 expect(preview.get_by_role("button", name="Отправить заявку")).to_be_disabled()
                 fit()
+                # Simulated mail service: never send actual contact data.
+                sent = []
+                def mail_mock(route):
+                    if route.request.method == "POST":
+                        sent.append(route.request.post_data_json)
+                        route.fulfill(json={"sent":True})
+                    else:
+                        route.fulfill(json={"available":True,"privacy_url":"https://example.invalid/privacy"})
+                page.route("**/api/v2/consultation-mail", mail_mock)
+                nav("Главная")
+                consultation.click()
+                expect(preview.get_by_role("button", name="Отправить заявку")).to_be_enabled()
+                preview.locator('input[type="tel"]').fill("+10000000000")
+                preview.locator("select").select_option("telegram")
+                preview.locator('input[type="checkbox"]').check()
+                preview.get_by_role("button", name="Отправить заявку").click()
+                expect(page.locator("#consult-status")).to_contain_text("Заявка отправлена")
+                assert sent == [{"phone":"+10000000000","messenger":"telegram","consent":True}]
+                page.unroute("**/api/v2/consultation-mail",mail_mock)
                 nav("Главная")
                 expect(consultation).to_have_count(1)
                 assert page.evaluate("document.documentElement.scrollWidth <= innerWidth+2")

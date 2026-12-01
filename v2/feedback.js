@@ -22,7 +22,7 @@ if(document.body.dataset.role==="author"){
   async function load(){
     const result=await api("/author/queue?offset="+offset);
     $("login").hidden=true;$("cabinet").hidden=false;
-    $("consult-link").hidden=!result.consultations;$("invite-row").hidden=!result.consultations;items(result.items,open);$("prev").disabled=offset===0;$("next").disabled=result.items.length<50;
+    $("consult-link").hidden=true;$("invite-row").hidden=!result.consultations;items(result.items,open);$("prev").disabled=offset===0;$("next").disabled=result.items.length<50;
   }
   async function open(id){
     const d=await api("/author/requests/"+encodeURIComponent(id));
