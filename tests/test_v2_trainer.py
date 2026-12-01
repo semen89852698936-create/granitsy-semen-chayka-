@@ -27,6 +27,15 @@ class V2Test(unittest.TestCase):
         self.assertTrue(all(f'{i}-{j}' in cases for i in range(12) for j in range(10)))
         html = (v2.ROOT / "index.html").read_text(encoding="utf-8")
         data = json.loads(re.search(r"const data=(\{.*?\});\s*const \{chapters", html, re.S).group(1))
+        # Individually authored follow-up material: completed chapters only.
+        individual = [c["followUp"] for ch in data["chapters"] for c in ch["cases"] if "followUp" in c]
+        self.assertGreaterEqual(len(individual), 10)
+        self.assertEqual(len({f["question"] for f in individual}), len(individual))
+        self.assertTrue(all(f["question"] and len(f["choices"]) == 5 and len({o["label"] for o in f["choices"]}) == 5 for f in individual))
+        individual_choices = [o for f in individual for o in f["choices"]]
+        for field in ("comment", "next"):
+            self.assertTrue(all(o[field].strip() for o in individual_choices))
+            self.assertEqual(len({o[field] for o in individual_choices}), len(individual_choices))
         self.assertEqual([len(c["tasks"]) for c in data["chapters"]], [10] * 12)
         tasks = [t for c in data["chapters"] for t in c["tasks"]]
         self.assertEqual(len({t["id"] for t in tasks}), 120)

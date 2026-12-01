@@ -66,12 +66,12 @@
   ];
   function caseData(){
     const s=chapters[chapter].cases[caseId],idx=chapter*2+caseId,key='case:'+chapter+'-'+caseId,followKey='follow:'+chapter+'-'+caseId;
-    const prompt=s.safety?"Какие обстоятельства в этой истории меняют приоритеты героя? Какой вариант учитывает риск и доступные возможности получить поддержку?":(caseId<2?follow[idx]:null)||"Что поддерживает привычную реакцию в этой истории? Что изменится сразу и позднее, если выбрать другой вариант? Какие обстоятельства важно уточнить?";
+    const prompt=s.followUp?.question||(s.safety?"Какие обстоятельства в этой истории меняют приоритеты героя? Какой вариант учитывает риск и доступные возможности получить поддержку?":(caseId<2?follow[idx]:null)||"Что поддерживает привычную реакцию в этой истории? Что изменится сразу и позднее, если выбрать другой вариант? Какие обстоятельства важно уточнить?");
     const specific=!s.safety&&caseId<2&&!!followChoices[idx];
-    const opts=s.safety?safeFollowChoices:specific?followChoices[idx]:generalFollowChoices;
+    const opts=s.followUp?s.followUp.choices.map(o=>o.label):s.safety?safeFollowChoices:specific?followChoices[idx]:generalFollowChoices;
     const first=s.options[selected],own=currentOwn(key).trim(),answer=first?first.text:own;
     const second=currentOwn(followKey).trim(),n=opts.indexOf(second);
-    const review=n<0?["Свой ответ сохранится без автоматического толкования. Индивидуальный разбор пока не подключён.",s.safety?"В этой учебной истории учитывай угрозы и доступ к независимой помощи; не проверяй опасность конфронтацией.":"При самостоятельной проверке сопоставь ответ с обстоятельствами истории, потребностью героя и правом выбора обеих сторон."]:s.safety?safeReviews[n]:specific?[specificComments[idx][n],opts[n]+"."]:generalReviews[n];
+    const review=n<0?["Свой ответ сохранится без автоматического толкования. Индивидуальный разбор пока не подключён.",s.safety?"В этой учебной истории учитывай угрозы и доступ к независимой помощи; не проверяй опасность конфронтацией.":"При самостоятельной проверке сопоставь ответ с обстоятельствами истории, потребностью героя и правом выбора обеих сторон."]:s.followUp?[s.followUp.choices[n].comment,s.followUp.choices[n].next]:s.safety?safeReviews[n]:specific?[specificComments[idx][n],opts[n]+"."]:generalReviews[n];
     const comments=[first?first.feedback:"Индивидуальный разбор собственной реакции пока не подключён.",review[0]],steps=[review[1]];
     const answers=[{label:"Моя реакция",value:answer},{label:prompt,value:second}];
     const signature=JSON.stringify([answers,comments,steps]);
