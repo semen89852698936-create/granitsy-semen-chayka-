@@ -1,0 +1,145 @@
+"""Offline synthetic data only. No paid network, mail, AI or real PostgreSQL."""
+import tempfile
+import unittest
+from pathlib import Path
+from unittest.mock import patch
+from flask import Flask
+from sqlalchemy import create_engine, select
+from sqlalchemy.orm import Session
+from cryptography.fernet import Fernet
+from werkzeug.security import generate_password_hash
+import v2_feedback_routes as api
+from v2_feedback_store import Store, Entry, Conflict
+from v2_feedback_lifecycle import MIN_DELAY, TARGET_DELAY
+
+ORIGIN = {"Origin": "https://localhost", "Sec-Fetch-Site": "same-origin"}
+URL = "https://localhost"
+BASE = "/api/v2/feedback"
+
+
+class FeedbackTests(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        self.engine = create_engine("sqlite:///" + str(Path(self.tmp.name)/"test.sqlite"), hide_parameters=True)
+        self.addCleanup(self.engine.dispose)
+        self.db = Store(self.engine, Fernet.generate_key(), b"x"*32)
+        self.cfg = ("test", b"", b"", generate_password_hash("synthetic-author-password"), "test-v1", 86400*30)
+        self.ts = 100000
+        app = Flask(__name__)
+        app.register_blueprint(api.bp)
+        self.client = app.test_client()
+        self.author = app.test_client()
+        for name, value in (("settings", self.cfg), ("store", self.db)):
+            p = patch.object(api, name, return_value=value)
+            p.start()
+            self.addCleanup(p.stop)
+        p = patch.object(api, "now", side_effect=lambda: self.ts)
+        p.start()
+        self.addCleanup(p.stop)
+        p = patch.object(api.paid, "session_email", side_effect=lambda token: {"A":"a@example.invalid","B":"b@example.invalid"}.get(token))
+        p.start()
+        self.addCleanup(p.stop)
+        self.client.set_cookie(api.paid.COOKIE_NAME, "A", domain="localhost")
+        self.data = {"request_id":"synthetic-request-001", "source":"follow:0-0", "answer":"Вымышленный ответ",
+                     "consent":True, "policy_version":"test-v1", "urgent":False}
+
+    def call(self, method, path, data=None, client=None, headers=ORIGIN):
+        return (client or self.client).open(BASE+path, method=method, json=data, headers=headers, base_url=URL)
+
+    def create(self):
+        r = self.call("POST", "/requests", self.data)
+        self.assertEqual(r.status_code, 201)
+        return r.json["id"]
+
+    def login(self):
+        r = self.call("POST", "/author/login", {"password":"synthetic-author-password"}, self.author)
+        self.assertEqual(r.status_code, 200)
+        for flag in ("Secure", "HttpOnly", "SameSite=Strict", "Path=/"):
+            self.assertIn(flag, r.headers["Set-Cookie"])
+        return r
+
+    def test_isolation_and_consent(self):
+        self.assertEqual(self.call("POST", "/requests", {**self.data,"consent":False}).status_code, 400)
+        self.assertEqual(self.call("POST", "/requests", {**self.data,"policy_version":"wrong"}).status_code, 400)
+        self.assertEqual(self.call("POST", "/requests", self.data, headers={}).status_code, 403)
+        id = self.create()
+        self.assertEqual(self.call("POST", "/requests", self.data).json["id"], id)
+        self.assertEqual(self.call("POST", "/requests", {**self.data,"answer":"Другой"}).status_code, 409)
+        self.assertEqual(self.call("GET", "/author/queue").status_code, 401)
+        self.assertEqual(self.call("POST", "/author/requests/"+id+"/approve", {"text":"fake","confirm":True,"consultation_invited":False}).status_code, 401)
+        self.client.set_cookie(api.paid.COOKIE_NAME, "B", domain="localhost")
+        self.assertEqual(self.call("GET", "/requests/"+id).status_code, 404)
+        self.assertEqual(self.call("DELETE", "/requests/"+id).status_code, 404)
+        self.assertEqual(self.call("GET", "/requests").json["items"], [])
+        self.client.delete_cookie(api.paid.COOKIE_NAME, domain="localhost")
+        self.assertEqual(self.call("GET", "/requests").status_code, 401)
+
+    def test_author_and_release(self):
+        id = self.create()
+        self.login()
+        self.assertEqual(self.call("GET", "/author/queue", client=self.author).json["items"][0]["id"], id)
+        detail = self.call("GET", "/author/requests/"+id, client=self.author).json
+        self.assertEqual(detail["payload"]["answer"], self.data["answer"])
+        self.assertNotIn("owner", detail)
+        body = {"text":"Проверенный учебный разбор","confirm":True,"consultation_invited":False}
+        path = "/author/requests/"+id+"/approve"
+        self.assertEqual(self.call("POST", path, {**body,"confirm":False}, self.author).status_code, 400)
+        self.assertEqual(self.call("POST", path, {**body,"consultation_invited":True}, self.author).status_code, 400)
+        self.assertEqual(self.call("POST", path, body, self.author).status_code, 200)
+        self.assertEqual(self.call("POST", path, body, self.author).status_code, 409)
+        self.ts += MIN_DELAY-1
+        view = self.call("GET", "/requests/"+id).json
+        self.assertEqual(view["status"], "approved_waiting")
+        self.assertNotIn("text", view)
+        self.assertNotIn("signature", view)
+        self.ts += 1
+        view = self.call("GET", "/requests/"+id).json
+        self.assertEqual(view["status"], "available")
+        self.assertEqual(view["signature"], "Отвечает автор курса Семён Чайка")
+        self.assertEqual(view["text"], body["text"])
+        self.assertEqual(self.call("POST", "/author/logout", {}, self.author).status_code, 200)
+        self.assertEqual(self.call("GET", "/author/queue", client=self.author).status_code, 401)
+
+    def test_delay_cancel_expire_and_encryption(self):
+        id = self.create()
+        with Session(self.engine) as db:
+            row = db.get(Entry, id)
+            self.assertNotIn(self.data["answer"].encode(), row.payload)
+            self.assertNotEqual(row.owner, "a@example.invalid")
+        self.ts += TARGET_DELAY
+        view = self.call("GET", "/requests/"+id).json
+        self.assertEqual(view["status"], "delayed")
+        self.assertNotIn("signature", view)
+        self.login()
+        self.assertEqual(self.call("DELETE", "/requests/"+id).status_code, 200)
+        self.assertEqual(self.call("GET", "/author/requests/"+id, client=self.author).status_code, 404)
+        self.assertEqual(self.call("POST", "/requests", self.data).status_code, 409)
+        with Session(self.engine) as db:
+            row = db.get(Entry, id)
+            self.assertIsNone(row.payload)
+            self.assertIsNone(row.reply)
+            self.assertIsNone(row.fingerprint)
+        self.ts += 31*86400
+        self.db.purge(self.ts)
+        with Session(self.engine) as db:
+            self.assertIsNone(db.get(Entry, id))
+
+    def test_urgent_and_disabled(self):
+        self.assertEqual(self.call("POST", "/requests", {**self.data,"urgent":True}).status_code, 422)
+        self.assertEqual(self.call("POST", "/requests", {**self.data,"answer":"Я хочу умереть"}).status_code, 422)
+        self.assertEqual(self.call("GET", "/requests").json["items"], [])
+        with patch.object(api, "settings", return_value=None):
+            self.assertEqual(self.call("GET", "/status").status_code, 404)
+
+    def test_author_session_expiry_and_rate(self):
+        self.login()
+        self.ts += api.TTL
+        self.assertEqual(self.call("GET", "/author/queue", client=self.author).status_code, 401)
+        for _ in range(10):
+            self.assertEqual(self.call("POST", "/author/login", {"password":"wrong"}, self.author).status_code, 401)
+        self.assertEqual(self.call("POST", "/author/login", {"password":"wrong"}, self.author).status_code, 429)
+
+
+if __name__ == "__main__":
+    unittest.main()

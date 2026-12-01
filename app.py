@@ -22,6 +22,7 @@ from course_quality import finalize
 import paid_access as paid
 from paid_routes import bp as paid_bp
 from v2_trainer import bp as v2_bp
+from v2_feedback_routes import bp as feedback_bp
 
 import ai_server as course
 import yandex_provider
@@ -31,6 +32,7 @@ app = Flask(__name__, static_folder=None)
 app.config['MAX_CONTENT_LENGTH'] = max(course.MAX_BODY, 25000)
 app.register_blueprint(paid_bp)
 app.register_blueprint(v2_bp)
+app.register_blueprint(feedback_bp)
 course.MODEL = os.environ.get('OPENAI_MODEL', 'gpt-4.1-mini')
 GEMINI_MODEL = os.environ.get('GEMINI_MODEL', 'gemini-3.5-flash-lite')
 # Browser-level pilot allowance. For public traffic ALSO enable Vercel WAF rate limiting:

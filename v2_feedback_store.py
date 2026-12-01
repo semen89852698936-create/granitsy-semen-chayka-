@@ -1,0 +1,222 @@
+"""Separate encrypted review store. No external AI or email delivery.
+Runtime requires PostgreSQL. SQLite is used only by isolated offline tests.
+"""
+from __future__ import annotations
+
+import hashlib
+import hmac
+import json
+import secrets
+from contextlib import contextmanager
+from dataclasses import asdict
+from sqlalchemy import (BigInteger, Boolean, Column, LargeBinary, String, UniqueConstraint,
+                        create_engine, select, update, delete, func)
+from sqlalchemy.orm import declarative_base, Session
+from sqlalchemy.exc import IntegrityError
+from cryptography.fernet import Fernet
+from v2_feedback_lifecycle import Review, approve, participant_view, submit
+
+Base = declarative_base()
+
+
+class Entry(Base):
+    __tablename__ = "individual_reviews"
+    __table_args__ = (UniqueConstraint("owner", "request_key"),)
+    id = Column(String(48), primary_key=True)
+    owner = Column(String(64), nullable=False, index=True)
+    request_key = Column(String(64), nullable=False)
+    fingerprint = Column(String(64), nullable=True)
+    submitted_at = Column(BigInteger, nullable=False)
+    expires_at = Column(BigInteger, nullable=False, index=True)
+    policy = Column(String(80), nullable=False)
+    payload = Column(LargeBinary, nullable=True)
+    reply = Column(LargeBinary, nullable=True)
+    approved_at = Column(BigInteger, nullable=True)
+    invited = Column(Boolean, nullable=False, default=False)
+    cancelled = Column(Boolean, nullable=False, default=False)
+
+
+class AuthorSession(Base):
+    __tablename__ = "individual_author_sessions"
+    token_hash = Column(String(64), primary_key=True)
+    expires_at = Column(BigInteger, nullable=False, index=True)
+
+
+class Bucket(Base):
+    __tablename__ = "individual_review_rate"
+    key = Column(String(64), primary_key=True)
+    start = Column(BigInteger, nullable=False)
+    count = Column(BigInteger, nullable=False)
+
+
+class Conflict(Exception):
+    pass
+
+
+class Limit(Exception):
+    pass
+
+
+class Store:
+    def __init__(self, engine, encryption_key, identity_key):
+        self.engine = engine
+        self.cipher = Fernet(encryption_key)
+        if len(identity_key) < 32:
+            raise ValueError("Identity key too short")
+        self.identity_key = identity_key
+        Base.metadata.create_all(engine)
+
+    def digest(self, namespace, value):
+        return hmac.new(self.identity_key, (namespace + "\0" + value).encode(),
+                        hashlib.sha256).hexdigest()
+
+    def owner(self, email):
+        return self.digest("owner", email.strip().lower())
+
+    def encrypt(self, value):
+        return self.cipher.encrypt(json.dumps(value, ensure_ascii=False).encode())
+
+    def decrypt(self, value):
+        return json.loads(self.cipher.decrypt(value).decode())
+
+    def _review(self, row, reveal=False):
+        return Review(submitted_at=row.submitted_at, approved_at=row.approved_at,
+                      approved_text=self.decrypt(row.reply) if reveal and row.reply else None,
+                      cancelled=row.cancelled, consultation_invited=row.invited)
+
+    def _participant(self, row, now):
+        result = participant_view(self._review(row, reveal=True), now)
+        return dict(id=row.id, submitted_at=row.submitted_at, expires_at=row.expires_at, **result)
+
+    def purge(self, now):
+        with Session(self.engine) as db, db.begin():
+            db.execute(delete(Entry).where(Entry.expires_at <= now))
+            db.execute(delete(AuthorSession).where(AuthorSession.expires_at <= now))
+            db.execute(delete(Bucket).where(Bucket.start <= now - 86400))
+
+    def allow(self, scope, identity, now, maximum, window):
+        key = self.digest("rate:" + scope, identity)
+        # Unique insert handles first-request races; conditional update handles existing rows.
+        for _ in range(3):
+            try:
+                with Session(self.engine) as db, db.begin():
+                    row = db.get(Bucket, key, with_for_update=True)
+                    if row is None:
+                        db.add(Bucket(key=key, start=now, count=1))
+                    elif row.start + window <= now:
+                        row.start, row.count = now, 1
+                    elif row.count >= maximum:
+                        return False
+                    else:
+                        row.count += 1
+                return True
+            except IntegrityError:
+                continue
+        raise RuntimeError("Rate control unavailable")
+
+    def create(self, owner, request_id, source, answer, now, retention, policy, consent):
+        submit(now, consent)
+        if retention <= 0 or not policy:
+            raise ValueError("Invalid policy")
+        key = self.digest("request", owner + ":" + request_id)
+        payload = {"source": source, "answer": answer}
+        fingerprint = self.digest("payload", json.dumps([policy, payload], ensure_ascii=False, sort_keys=True))
+        def existing(db):
+            return db.execute(select(Entry).where(Entry.owner == owner, Entry.request_key == key)).scalar_one_or_none()
+        try:
+            with Session(self.engine) as db, db.begin():
+                row = existing(db)
+                if row is not None:
+                    if row.cancelled:
+                        raise Conflict("Cancelled request")
+                    if row.fingerprint != fingerprint:
+                        raise Conflict("Request ID reused with different content")
+                    return self._participant(row, now), False
+                row = Entry(id=secrets.token_urlsafe(24), owner=owner, request_key=key,
+                            fingerprint=fingerprint, submitted_at=now, expires_at=now+retention,
+                            policy=policy, payload=self.encrypt(payload), invited=False, cancelled=False)
+                db.add(row)
+                db.flush()
+                return self._participant(row, now), True
+        except IntegrityError:
+            with Session(self.engine) as db:
+                row = existing(db)
+                if row is None or row.cancelled or row.fingerprint != fingerprint:
+                    raise Conflict("Conflicting request")
+                return self._participant(row, now), False
+
+    def participant(self, owner, id, now):
+        with Session(self.engine) as db:
+            row = db.execute(select(Entry).where(Entry.id == id, Entry.owner == owner,
+                                                 Entry.expires_at > now)).scalar_one_or_none()
+            return self._participant(row, now) if row else None
+
+    def participant_list(self, owner, now):
+        with Session(self.engine) as db:
+            rows = db.execute(select(Entry).where(Entry.owner == owner, Entry.expires_at > now)
+                              .order_by(Entry.submitted_at.desc(), Entry.id.desc()).limit(100)).scalars()
+            return [self._participant(r, now) for r in rows]
+
+    def cancel(self, owner, id, now):
+        # Remove the encrypted payload and reply in one transaction. Keep an empty
+        # idempotency tombstone until expiry to prevent accidental resubmission.
+        with Session(self.engine) as db, db.begin():
+            result = db.execute(update(Entry).where(Entry.owner == owner, Entry.id == id,
+                Entry.expires_at > now).values(cancelled=True, payload=None, reply=None,
+                                                approved_at=None, invited=False, fingerprint=None))
+            return result.rowcount == 1
+
+    def queue(self, now, offset=0):
+        with Session(self.engine) as db:
+            rows = db.execute(select(Entry).where(Entry.expires_at > now, Entry.cancelled.is_(False),
+                              Entry.approved_at.is_(None)).order_by(Entry.submitted_at, Entry.id)
+                              .offset(offset).limit(50)).scalars()
+            return [{"id": r.id, "submitted_at": r.submitted_at, "expires_at": r.expires_at,
+                     "status": participant_view(self._review(r), now)["status"]} for r in rows]
+
+    def author_detail(self, id, now):
+        with Session(self.engine) as db:
+            r = db.get(Entry, id)
+            if r is None or r.cancelled or r.expires_at <= now:
+                return None
+            return {"id": r.id, "submitted_at": r.submitted_at, "expires_at": r.expires_at,
+                    "payload": self.decrypt(r.payload), "approved": r.approved_at is not None,
+                    "reply": self.decrypt(r.reply) if r.reply else None, "policy": r.policy}
+
+    def approve(self, id, now, text, invitation, *, author_verified):
+        if author_verified is not True:
+            raise PermissionError("Author only")
+        with Session(self.engine) as db, db.begin():
+            r = db.get(Entry, id, with_for_update=True)
+            if r is None or r.cancelled or r.expires_at <= now:
+                return None
+            try:
+                reviewed = approve(self._review(r), now, text, author_verified=True,
+                                   consultation_invited=invitation)
+            except ValueError as exc:
+                raise Conflict("Invalid approval") from exc
+            result = db.execute(update(Entry).where(Entry.id == id, Entry.cancelled.is_(False),
+                Entry.approved_at.is_(None), Entry.expires_at > now).values(
+                approved_at=reviewed.approved_at, reply=self.encrypt(reviewed.approved_text),
+                invited=reviewed.consultation_invited))
+            if result.rowcount != 1:
+                raise Conflict("Already changed")
+            return {"id": id, "approved_at": now}
+
+    def author_session(self, now, ttl):
+        token = secrets.token_urlsafe(40)
+        with Session(self.engine) as db, db.begin():
+            db.add(AuthorSession(token_hash=self.digest("session", token), expires_at=now+ttl))
+        return token
+
+    def author_valid(self, token, now):
+        if not isinstance(token, str) or not 1 <= len(token) <= 128:
+            return False
+        with Session(self.engine) as db:
+            row = db.get(AuthorSession, self.digest("session", token))
+            return row is not None and row.expires_at > now
+
+    def author_logout(self, token):
+        if isinstance(token, str) and 1 <= len(token) <= 128:
+            with Session(self.engine) as db, db.begin():
+                db.execute(delete(AuthorSession).where(AuthorSession.token_hash == self.digest("session", token)))
