@@ -45,6 +45,7 @@ if(document.body.dataset.role==="author"){
   }));
   load().catch(e=>{if(e.code!==401)status(e.message)});
 }else{
+  let transfer=null;try{const raw=sessionStorage.getItem("granitsy-feedback-transfer");sessionStorage.removeItem("granitsy-feedback-transfer");if(raw)transfer=JSON.parse(raw)}catch{}
   async function load(){const r=await api("/requests");items(r.items,open)}
   async function open(id){const r=await api("/requests/"+encodeURIComponent(id));current=id;$("detail").hidden=false;$("submitted").textContent=r.answer||"";$("review").textContent=r.text||r.message||labels[r.status]||r.status;$("signature").textContent=r.signature||"";$("cancel").hidden=r.status==="cancelled";}
   $("refresh").addEventListener("click",busy($("refresh"),async()=>{await load();if(current)await open(current)}));
@@ -70,7 +71,7 @@ if(document.body.dataset.role==="author"){
     for(const item of source.items){catalogue.set(item.id,item);const o=document.createElement("option");o.value=item.id;o.textContent=item.title+" · "+item.question;$("source").append(o)}
     const selected=new URLSearchParams(location.search).get("source");
     if(catalogue.has(selected))$("source").value=selected;
-    try{const raw=sessionStorage.getItem("granitsy-feedback-transfer");sessionStorage.removeItem("granitsy-feedback-transfer");if(raw){const d=JSON.parse(raw);if(d.source===selected&&catalogue.has(d.source)&&typeof d.answer==="string")$("answer").value=d.answer.slice(0,4000)}}catch{}
+    if(transfer?.source===selected&&catalogue.has(transfer.source)&&typeof transfer.answer==="string")$("answer").value=transfer.answer.slice(0,4000);
     $("send").disabled=false;await load();
   })().catch(e=>status(e.message));
 }

@@ -136,7 +136,13 @@ class FeedbackTests(unittest.TestCase):
     def test_pages_and_sources(self):
         r = self.call("GET", "/sources")
         self.assertEqual(r.status_code, 200)
-        self.assertTrue(any(x["id"] == "follow:11-9" for x in r.json["items"]))
+        catalog = {x["id"]: x for x in r.json["items"]}
+        self.assertIn("follow:11-9", catalog)
+        self.assertEqual(catalog["survey:0"]["question"], "Мне трудно понять, чего я хочу.")
+        self.assertEqual(catalog["map:0"]["question"], "Что повторяется в разных ситуациях?")
+        self.assertEqual(catalog["guide:0:0"]["question"], "Что больше всего мешает изменить ситуацию?")
+        self.assertIn("guide-field:2:5", catalog)
+        self.assertIn("map-field:7", catalog)
         self.assertEqual(self.call("POST", "/requests", {**self.data, "source":"journal:0"}).status_code, 400)
         for path in ("/v2/author", "/v2/feedback", "/v2/feedback-assets/feedback.js"):
             r = self.client.get(path, base_url=URL)

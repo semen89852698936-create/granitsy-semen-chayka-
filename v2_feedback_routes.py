@@ -9,6 +9,7 @@ from urllib.parse import urlsplit
 from flask import Blueprint, jsonify, request
 from sqlalchemy import create_engine
 from sqlalchemy.engine import make_url
+from sqlalchemy.exc import ArgumentError
 from pathlib import Path
 from flask import send_file, redirect
 from werkzeug.security import check_password_hash
@@ -62,7 +63,7 @@ def settings():
         privacy = urlsplit(os.getenv("V2_FEEDBACK_PRIVACY_URL", ""))
         if privacy.scheme != "https" or not privacy.hostname or privacy.username or privacy.password:
             return None
-    except (ValueError, KeyError):
+    except (ValueError, KeyError, ArgumentError):
         return None
     return url, key, identity, password_hash, policy, days*86400
 
@@ -270,13 +271,27 @@ def source_catalog():
             result[f"task:{i}-{j}"] = {"title": t["title"], "question": t["result"]["question"]}
         for j, q in enumerate(dialogues[i]["questions"]):
             result[f"dialogue:{i}:{j}"] = {"title": ch["title"], "question": q["q"]}
-    for i in range(30):
-        result[f"survey:{i}"] = {"title": "Мой портрет", "question": f"Утверждение {i+1}"}
-    for i in range(8):
-        result[f"map:{i}"] = {"title": "Карта сценария", "question": f"Вопрос {i+1}"}
-    for i, title in enumerate(("Разбор своей ситуации","Репетиция разговора","Разбор состоявшегося разговора")):
-        for j in range(8):
-            result[f"guide:{i}:{j}"] = {"title": title, "question": f"Поле {j+1}"}
+    for i, question in enumerate(main["questions"]):
+        result[f"survey:{i}"] = {"title": "Мой портрет", "question": question}
+    decoder = json.JSONDecoder()
+    map_questions = decoder.raw_decode(html.split("const mapQuestions=", 1)[1])[0]
+    map_fields = decoder.raw_decode(html.split("const mapFields=", 1)[1])[0]
+    for i, q in enumerate(map_questions):
+        result[f"map:{i}"] = {"title": "Карта сценария", "question": q["q"]}
+    for i, f in enumerate(map_fields):
+        result[f"map-field:{i}"] = {"title": "Карта сценария", "question": f[0], "context": f[1]}
+    client = (ROOT / "client.js").read_text(encoding="utf-8")
+    guide_reviews = decoder.raw_decode(client.split("const guideReviews=", 1)[1])[0]
+    # The guide declaration is JS object syntax; each fields array itself is JSON.
+    guide_fields = [decoder.raw_decode(x)[0] for x in re.findall(r"fields:\s*(\[.*?\])(?=\})", client.split("const followChoices=", 1)[0], re.S)]
+    guide_titles = ("Разбор своей ситуации","Репетиция разговора","Разбор состоявшегося разговора")
+    if len(guide_fields) != 3:
+        raise ValueError("Guide source mapping")
+    for i, title in enumerate(guide_titles):
+        for j, q in enumerate(guide_reviews[i]):
+            result[f"guide:{i}:{j}"] = {"title": title, "question": q["q"]}
+        for j, f in enumerate(guide_fields[i]):
+            result[f"guide-field:{i}:{j}"] = {"title": title, "question": f[0], "context": f[1]}
     return result
 
 

@@ -36,4 +36,31 @@ jobs:
           python3 -m pip install playwright==1.51.0
           python3 -m playwright install --with-deps chromium
       - name: Run desktop and mobile portrait browser tests
-        run: python3 tests/test_v2_portrait_browser.py
+        run: |
+          python3 tests/test_v2_portrait_browser.py
+          python3 tests/test_v2_feedback_browser.py
+
+  feedback-postgres:
+    runs-on: ubuntu-24.04
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: feedback_test
+          POSTGRES_PASSWORD: local_ci_only
+          POSTGRES_DB: granitsy_feedback_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U feedback_test -d granitsy_feedback_test"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      V2_FEEDBACK_TEST_DB: postgresql+psycopg://feedback_test:local_ci_only@127.0.0.1:5432/granitsy_feedback_test
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - run: python3 -m pip install -r requirements.txt
+      - run: python3 -m unittest discover -s tests -p 'test_v2_feedback_postgres.py' -v
