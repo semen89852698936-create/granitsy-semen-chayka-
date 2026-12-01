@@ -7,7 +7,7 @@ import v2_consultation_mail as mail
 
 URL="https://localhost"
 PATH="/api/v2/consultation-mail"
-DATA={"phone":"+10000000000","messenger":"telegram","consent":True}
+DATA={"phone":"+10000000000","messenger":"telegram","reason":"Учебный пример обращения","consent":True}
 ENV={"V2_CONSULTATION_MAIL_ENABLED":"1","V2_CONSULTATION_EMAIL":"author@example.invalid","V2_CONSULTATION_PRIVACY_URL":"https://example.invalid/privacy","MAIL_FROM":"sender@example.invalid","RESEND_API_KEY":"synthetic","DATABASE_URL":"postgresql://unused","PAID_ACCESS_SECRET":"x"*32}
 
 
@@ -28,11 +28,11 @@ class MailTests(unittest.TestCase):
             r=self.post()
             self.assertEqual(r.status_code,200)
             self.assertTrue(r.json["sent"])
-            send.assert_called_once_with("author@example.invalid","Заявка на бесплатную онлайн-консультацию","Телефон: +10000000000\nПредпочтительный мессенджер: Telegram")
+            send.assert_called_once_with("author@example.invalid","Заявка на бесплатную онлайн-консультацию","Телефон: +10000000000\nПредпочтительный мессенджер: Telegram\n\nПричина обращения:\nУчебный пример обращения")
 
     def test_closed_invalid_and_failure(self):
         with patch.object(mail.paid,"send_email") as send, patch.object(mail.paid,"rate_allowed",return_value=True):
-            for bad in ({**DATA,"phone":"123"},{"phone":"+10000000000","messenger":"telegram","consent":False},{**DATA,"slot":1},{**DATA,"messenger":"unknown"}):
+            for bad in ({**DATA,"phone":"123"},{"phone":"+10000000000","messenger":"telegram","consent":False},{**DATA,"slot":1},{**DATA,"messenger":"unknown"},{**DATA,"reason":"   "},{**DATA,"reason":"а"*1001},{**DATA,"reason":123}):
                 self.assertEqual(self.post(bad).status_code,400)
             self.assertEqual(self.post(origin="https://else.invalid").status_code,403)
             with patch.dict(os.environ,{"V2_CONSULTATION_EMAIL":""}):

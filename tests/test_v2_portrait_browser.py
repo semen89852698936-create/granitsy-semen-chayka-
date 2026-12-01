@@ -244,6 +244,8 @@ def run():
                 expect(preview).to_contain_text("Консультация длится 30 минут, в удобное для вас время, бесплатно.")
                 expect(preview.locator('input[type="tel"]')).to_be_visible()
                 expect(preview.locator("select")).to_be_visible()
+                expect(preview.locator('textarea[name="reason"]')).to_be_visible()
+                expect(preview.locator('textarea[name="reason"]')).to_have_attribute("required","")
                 assert preview.locator('input[type="datetime-local"]').count() == 0
                 expect(preview.get_by_role("button", name="Отправить заявку")).to_be_disabled()
                 fit()
@@ -261,10 +263,11 @@ def run():
                 expect(preview.get_by_role("button", name="Отправить заявку")).to_be_enabled()
                 preview.locator('input[type="tel"]').fill("+10000000000")
                 preview.locator("select").select_option("telegram")
+                preview.locator('textarea[name="reason"]').fill("Учебный пример обращения")
                 preview.locator('input[type="checkbox"]').check()
                 preview.get_by_role("button", name="Отправить заявку").click()
                 expect(page.locator("#consult-status")).to_contain_text("Заявка отправлена")
-                assert sent == [{"phone":"+10000000000","messenger":"telegram","consent":True}]
+                assert sent == [{"phone":"+10000000000","messenger":"telegram","reason":"Учебный пример обращения","consent":True}]
                 page.unroute("**/api/v2/consultation-mail",mail_mock)
                 nav("Главная")
                 expect(consultation).to_have_count(1)
