@@ -147,7 +147,7 @@ def run():
                 fit()
                 # All 180 choice-specific teaching notes must exist and differ.
                 assert page.evaluate("""() => dialogueTeaching.length===12 && dialogueTeaching.every(c=>c.length===3&&c.every(q=>q.length===5&&q.every(s=>s.length>60))) && new Set(dialogueTeaching.flat(2)).size===180""")
-                assert page.evaluate(r'() => dialogueTeaching[3].every(q=>q.every(s=>s.split("\\n\\n").length===4 && s.length>500))')
+                assert page.evaluate('() => dialogueTeaching[3].every(q=>q.every(s=>s.split("\\n\\n").length===4 && s.length>500))')
                 fresh()
                 page.evaluate("chapter=3;go('lesson')")
                 page.locator('[data-dialogue-choice]').first.click()
@@ -158,6 +158,7 @@ def run():
                 page.locator('[data-dialogue-choice]').nth(1).click()
                 expect(feedback).to_contain_text('Какая из текущих задач тогда переносится?')
                 expect(feedback).not_to_contain_text('Отвечу вечером')
+                fresh()
                 # 8. Five options and own answer in all chapter question surfaces.
                 fresh()
                 for i in range(12):
