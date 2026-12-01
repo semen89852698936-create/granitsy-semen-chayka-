@@ -233,6 +233,16 @@ def run():
                 nav("Дневник")
                 for j in range(1,4):
                     assert page.locator(f'[data-written-target="j{j}"]').count() == 5
+                # Consultation is a persistent native menu item, even before activation.
+                consultation = page.locator('.nav button[data-v="consultation"]')
+                expect(consultation).to_have_count(1)
+                expect(consultation).to_have_text("☏Записаться на бесплатную онлайн-консультацию")
+                consultation.click()
+                expect(page.locator("h1.page")).to_have_text("Бесплатная онлайн-консультация")
+                expect(page.locator(".lede")).to_have_text("Запись пока не открыта.")
+                nav("Главная")
+                expect(consultation).to_have_count(1)
+                assert page.evaluate("document.documentElement.scrollWidth <= innerWidth+2")
                 # Verify every individually authored follow-up and all 600 review pairs in the rendered UI.
                 audit = page.evaluate("""() => {
                     let checked=0;
