@@ -57,8 +57,11 @@ def submit():
         if not request.is_json or request.content_length is None or request.content_length > 16384:
             return response({"error":"Проверьте данные заявки."},400)
         data = request.get_json(silent=True)
-        if not isinstance(data,dict) or set(data) != {"phone","messenger","reason","consent"} or data["consent"] is not True:
+        if not isinstance(data,dict) or set(data) != {"first_name","last_name","phone","messenger","reason","consent"} or data["consent"] is not True:
             return response({"error":"Проверьте данные заявки и согласие."},400)
+        first_name, last_name = data["first_name"], data["last_name"]
+        if any(not isinstance(n,str) or not n.strip() or len(n)>80 or any(ord(c)<32 or ord(c)==127 for c in n) for n in (first_name,last_name)):
+            return response({"error":"Укажите имя и фамилию."},400)
         phone = data["phone"]
         messenger = data["messenger"]
         reason = data["reason"]
@@ -72,7 +75,7 @@ def submit():
         if not paid.rate_allowed(ip,"consultation-mail",3,3600) or not paid.rate_allowed("global","consultation-mail-global",30,3600):
             return response({"error":"Слишком много заявок. Попробуйте позже."},429)
         paid.send_email(cfg[0],"Заявка на бесплатную онлайн-консультацию",
-                        "Телефон: "+phone.strip()+"\nПредпочтительный мессенджер: "+MESSENGERS[messenger]+"\n\nПричина обращения:\n"+reason.strip())
+                        "Имя: "+first_name.strip()+"\nФамилия: "+last_name.strip()+"\nТелефон: "+phone.strip()+"\nПредпочтительный мессенджер: "+MESSENGERS[messenger]+"\n\nПричина обращения:\n"+reason.strip())
         return response({"sent":True})
     except Exception:
         # Never log submitted contact details or SMTP credentials.
