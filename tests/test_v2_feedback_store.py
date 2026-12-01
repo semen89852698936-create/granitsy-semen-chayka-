@@ -28,6 +28,7 @@ class FeedbackTests(unittest.TestCase):
         self.ts = 100000
         app = Flask(__name__)
         app.register_blueprint(api.bp)
+        app.register_blueprint(api.ui)
         self.client = app.test_client()
         self.author = app.test_client()
         for name, value in (("settings", self.cfg), ("store", self.db)):
@@ -131,6 +132,24 @@ class FeedbackTests(unittest.TestCase):
         self.assertEqual(self.call("GET", "/requests").json["items"], [])
         with patch.object(api, "settings", return_value=None):
             self.assertEqual(self.call("GET", "/status").status_code, 404)
+
+    def test_pages_and_sources(self):
+        r = self.call("GET", "/sources")
+        self.assertEqual(r.status_code, 200)
+        self.assertTrue(any(x["id"] == "follow:11-9" for x in r.json["items"]))
+        self.assertEqual(self.call("POST", "/requests", {**self.data, "source":"journal:0"}).status_code, 400)
+        for path in ("/v2/author", "/v2/feedback", "/v2/feedback-assets/feedback.js"):
+            r = self.client.get(path, base_url=URL)
+            self.assertEqual(r.status_code, 200)
+            self.assertIn("frame-ancestors 'none'", r.headers["Content-Security-Policy"])
+            self.assertIn("no-store", r.headers["Cache-Control"])
+            r.close()
+        with patch.object(api, "settings", return_value=None):
+            self.assertEqual(self.client.get("/v2/author", base_url=URL).status_code, 404)
+            self.assertEqual(self.client.get("/v2/feedback", base_url=URL).status_code, 404)
+        self.login()
+        with patch.object(api, "settings", return_value=(*self.cfg[:3], generate_password_hash("changed"), *self.cfg[4:])):
+            self.assertEqual(self.call("GET", "/author/queue", client=self.author).status_code, 401)
 
     def test_author_session_expiry_and_rate(self):
         self.login()

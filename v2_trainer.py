@@ -72,7 +72,13 @@ def home():
                 return redirect("/")
         except Exception:
             return response({"error": "Проверка доступа временно недоступна."}, 503)
-    res = send_file(ROOT / "index.html", mimetype="text/html")
+    from v2_feedback_routes import settings as feedback_settings
+    if feedback_settings() is not None:
+        from flask import Response
+        markup = (ROOT / "index.html").read_text(encoding="utf-8")
+        res = Response(markup.replace("</body>", '<script src="/v2/feedback-assets/feedback-entry.js"></script></body>'), mimetype="text/html")
+    else:
+        res = send_file(ROOT / "index.html", mimetype="text/html")
     res.headers["Cache-Control"] = "no-store"
     res.headers["X-Robots-Tag"] = "noindex, nofollow"
     return res

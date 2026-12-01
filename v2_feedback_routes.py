@@ -8,12 +8,17 @@ from functools import lru_cache, wraps
 from urllib.parse import urlsplit
 from flask import Blueprint, jsonify, request
 from sqlalchemy import create_engine
+from sqlalchemy.engine import make_url
+from pathlib import Path
+from flask import send_file, redirect
 from werkzeug.security import check_password_hash
 from cryptography.fernet import Fernet
 import paid_access as paid
 from v2_feedback_store import Store, Conflict
 
 bp = Blueprint("individual_feedback", __name__, url_prefix="/api/v2/feedback")
+ui = Blueprint("individual_feedback_ui", __name__)
+ROOT = Path(__file__).resolve().parent / "v2"
 COOKIE = "__Host-granitsy-author"
 TTL = 4 * 3600
 SOURCE = re.compile(r"(?:case|follow|task):(?:[0-9]|1[01])-[0-9]|dialogue:(?:[0-9]|1[01]):[0-2]|survey:(?:[0-9]|[12][0-9])|map:[0-7]|guide:[0-2]:[0-7]|journal:[0-2]")
@@ -50,7 +55,14 @@ def settings():
         return None
     if not 1 <= days <= 365 or len(identity) < 32 or not password_hash.startswith("scrypt:") or not re.fullmatch(r"[A-Za-z0-9_.-]{1,80}", policy):
         return None
-    if url == os.getenv("DATABASE_URL", ""):
+    try:
+        separate, payment = make_url(url), make_url(os.environ["DATABASE_URL"])
+        if (separate.host, separate.port or 5432, separate.database) == (payment.host, payment.port or 5432, payment.database):
+            return None
+        privacy = urlsplit(os.getenv("V2_FEEDBACK_PRIVACY_URL", ""))
+        if privacy.scheme != "https" or not privacy.hostname or privacy.username or privacy.password:
+            return None
+    except (ValueError, KeyError):
         return None
     return url, key, identity, password_hash, policy, days*86400
 
@@ -118,7 +130,7 @@ def guarded(role):
                     actor = db.owner(email)
                 elif role == "author":
                     actor = request.cookies.get(COOKIE, "")
-                    if not db.author_valid(actor, ts):
+                    if not db.author_valid(actor, ts, cfg[3]):
                         return reply({"error": "Требуется вход автора."}, 401)
                 else:
                     actor = None
@@ -138,7 +150,7 @@ def guarded(role):
 @guarded("participant")
 def status(db, cfg, ts, actor):
     return reply({"available": True, "policy_version": cfg[4], "retention_days": cfg[5]//86400,
-                  "safety": SAFETY, "external_ai": False})
+                  "privacy_url": os.getenv("V2_FEEDBACK_PRIVACY_URL", ""), "safety": SAFETY, "external_ai": False})
 
 
 @bp.post("/requests")
@@ -151,7 +163,7 @@ def create(db, cfg, ts, actor):
         raise ValueError("Consent required")
     if not isinstance(d["request_id"], str) or not ID.fullmatch(d["request_id"]):
         raise ValueError("ID")
-    if not isinstance(d["source"], str) or not SOURCE.fullmatch(d["source"]):
+    if not isinstance(d["source"], str) or d["source"] not in source_catalog():
         raise ValueError("Source")
     answer = d["answer"]
     if not isinstance(answer, str) or not answer.strip() or len(answer) > 4000:
@@ -194,8 +206,8 @@ def author_login(db, cfg, ts, actor):
     secret = d.get("password")
     if set(d) != {"password"} or not isinstance(secret, str) or len(secret) > 512 or not check_password_hash(cfg[3], secret):
         return reply({"error": "Неверные данные входа."}, 401)
-    db.author_logout(request.cookies.get(COOKIE, ""))
-    token = db.author_session(ts, TTL)
+    db.author_logout(request.cookies.get(COOKIE, ""), cfg[3])
+    token = db.author_session(ts, TTL, cfg[3])
     res = reply({"authenticated": True})
     res.set_cookie(COOKIE, token, max_age=TTL, secure=True, httponly=True, samesite="Strict", path="/")
     return res
@@ -204,7 +216,7 @@ def author_login(db, cfg, ts, actor):
 @bp.post("/author/logout")
 @guarded("author")
 def author_logout(db, cfg, ts, actor):
-    db.author_logout(actor)
+    db.author_logout(actor, cfg[3])
     res = reply({"authenticated": False})
     res.delete_cookie(COOKIE, secure=True, httponly=True, samesite="Strict", path="/")
     return res
@@ -223,6 +235,8 @@ def queue(db, cfg, ts, actor):
 @guarded("author")
 def author_detail(db, cfg, ts, actor, id):
     result = db.author_detail(id, ts)
+    if result:
+        result["source_context"] = source_catalog().get(result["payload"]["source"], {})
     return reply(result) if result else reply({"error": "Обращение не найдено."}, 404)
 
 
@@ -239,6 +253,75 @@ def author_approve(db, cfg, ts, actor, id):
         raise ValueError("Consultations not configured")
     result = db.approve(id, ts, d["text"], False, author_verified=True)
     return reply(result) if result else reply({"error": "Обращение не найдено."}, 404)
+
+
+@lru_cache(maxsize=1)
+def source_catalog():
+    import json
+    html = (ROOT / "index.html").read_text(encoding="utf-8")
+    main = json.JSONDecoder().raw_decode(html.split("const data=", 1)[1])[0]
+    dialogues = json.JSONDecoder().raw_decode(html.split("const chapterDialogues=", 1)[1])[0]
+    result = {}
+    for i, ch in enumerate(main["chapters"]):
+        for j, c in enumerate(ch["cases"]):
+            result[f"case:{i}-{j}"] = {"title": c["title"], "question": "Как можно отреагировать?", "context": c["scene"]}
+            result[f"follow:{i}-{j}"] = {"title": c["title"], "question": c["followUp"]["question"], "context": c["scene"]}
+        for j, t in enumerate(ch["tasks"]):
+            result[f"task:{i}-{j}"] = {"title": t["title"], "question": t["result"]["question"]}
+        for j, q in enumerate(dialogues[i]["questions"]):
+            result[f"dialogue:{i}:{j}"] = {"title": ch["title"], "question": q["q"]}
+    for i in range(30):
+        result[f"survey:{i}"] = {"title": "Мой портрет", "question": f"Утверждение {i+1}"}
+    for i in range(8):
+        result[f"map:{i}"] = {"title": "Карта сценария", "question": f"Вопрос {i+1}"}
+    for i, title in enumerate(("Разбор своей ситуации","Репетиция разговора","Разбор состоявшегося разговора")):
+        for j in range(8):
+            result[f"guide:{i}:{j}"] = {"title": title, "question": f"Поле {j+1}"}
+    return result
+
+
+@bp.get("/sources")
+@guarded("participant")
+def sources(db, cfg, ts, actor):
+    return reply({"items": [{"id": k, "title": v["title"], "question": v["question"]}
+                            for k, v in source_catalog().items()]})
+
+
+@ui.after_request
+def ui_headers(response):
+    no_cache(response)
+    response.headers["Content-Security-Policy"] = "default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'"
+    return response
+
+
+@ui.get("/v2/author")
+def author_page():
+    if settings() is None:
+        return reply({"error": "Недоступно."}, 404)
+    return send_file(ROOT / "feedback-author.html", mimetype="text/html")
+
+
+@ui.get("/v2/feedback")
+def participant_page():
+    if settings() is None:
+        return reply({"error": "Недоступно."}, 404)
+    try:
+        if not paid.session_email(request.cookies.get(paid.COOKIE_NAME, "")):
+            return redirect("/")
+    except Exception:
+        return reply({"error": "Проверка доступа временно недоступна."}, 503)
+    return send_file(ROOT / "feedback-participant.html", mimetype="text/html")
+
+
+@ui.get("/v2/feedback-assets/<name>")
+def asset(name):
+    if settings() is None:
+        return reply({"error": "Недоступно."}, 404)
+    types = {"feedback.js": "application/javascript", "feedback.css": "text/css",
+             "feedback-entry.js": "application/javascript"}
+    if name not in types:
+        return reply({"error": "Недоступно."}, 404)
+    return send_file(ROOT / name, mimetype=types[name])
 
 
 def purge_expired():

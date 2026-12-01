@@ -86,7 +86,8 @@ class Store:
 
     def _participant(self, row, now):
         result = participant_view(self._review(row, reveal=True), now)
-        return dict(id=row.id, submitted_at=row.submitted_at, expires_at=row.expires_at, **result)
+        source = self.decrypt(row.payload)["source"] if row.payload else None
+        return dict(id=row.id, source=source, submitted_at=row.submitted_at, expires_at=row.expires_at, **result)
 
     def purge(self, now):
         with Session(self.engine) as db, db.begin():
@@ -149,7 +150,12 @@ class Store:
         with Session(self.engine) as db:
             row = db.execute(select(Entry).where(Entry.id == id, Entry.owner == owner,
                                                  Entry.expires_at > now)).scalar_one_or_none()
-            return self._participant(row, now) if row else None
+            if row is None:
+                return None
+            result = self._participant(row, now)
+            if row.payload:
+                result["answer"] = self.decrypt(row.payload)["answer"]
+            return result
 
     def participant_list(self, owner, now):
         with Session(self.engine) as db:
@@ -203,20 +209,20 @@ class Store:
                 raise Conflict("Already changed")
             return {"id": id, "approved_at": now}
 
-    def author_session(self, now, ttl):
+    def author_session(self, now, ttl, version):
         token = secrets.token_urlsafe(40)
         with Session(self.engine) as db, db.begin():
-            db.add(AuthorSession(token_hash=self.digest("session", token), expires_at=now+ttl))
+            db.add(AuthorSession(token_hash=self.digest("session:"+version, token), expires_at=now+ttl))
         return token
 
-    def author_valid(self, token, now):
+    def author_valid(self, token, now, version):
         if not isinstance(token, str) or not 1 <= len(token) <= 128:
             return False
         with Session(self.engine) as db:
-            row = db.get(AuthorSession, self.digest("session", token))
+            row = db.get(AuthorSession, self.digest("session:"+version, token))
             return row is not None and row.expires_at > now
 
-    def author_logout(self, token):
+    def author_logout(self, token, version):
         if isinstance(token, str) and 1 <= len(token) <= 128:
             with Session(self.engine) as db, db.begin():
-                db.execute(delete(AuthorSession).where(AuthorSession.token_hash == self.digest("session", token)))
+                db.execute(delete(AuthorSession).where(AuthorSession.token_hash == self.digest("session:"+version, token)))
