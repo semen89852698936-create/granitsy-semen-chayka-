@@ -23,11 +23,13 @@ jobs:
           python3 -m unittest discover -s tests -p 'test_v2_trainer.py' -v
           python3 -m unittest discover -s tests -p 'test_v2_feedback_lifecycle.py' -v
           python3 -m unittest discover -s tests -p 'test_v2_feedback_store.py' -v
+          python3 -m unittest discover -s tests -p 'test_v2_consultation.py' -v
       - name: Verify browser JavaScript syntax
         run: |
           node --check v2/client.js
           node --check v2/feedback.js
           node --check v2/feedback-entry.js
+          node --check v2/consultation.js
           python3 -c 'import pathlib,re; s=pathlib.Path("v2/index.html").read_text(); pathlib.Path("/tmp/v2-inline.js").write_text(re.search(r"<script>(.*?)</script>",s,re.S).group(1))'
           node --check /tmp/v2-inline.js
           node tests/test_v2_reflection.js

@@ -22,13 +22,13 @@ if(document.body.dataset.role==="author"){
   async function load(){
     const result=await api("/author/queue?offset="+offset);
     $("login").hidden=true;$("cabinet").hidden=false;
-    items(result.items,open);$("prev").disabled=offset===0;$("next").disabled=result.items.length<50;
+    $("consult-link").hidden=!result.consultations;$("invite-row").hidden=!result.consultations;items(result.items,open);$("prev").disabled=offset===0;$("next").disabled=result.items.length<50;
   }
   async function open(id){
     const d=await api("/author/requests/"+encodeURIComponent(id));
     current=id;$("detail").hidden=false;
     const c=d.source_context||{};$("context").textContent=[c.title,c.question,c.context].filter(Boolean).join("\n\n")||d.payload.source;
-    $("answer").textContent=d.payload.answer;$("reply").value=d.reply||"";$("confirm").checked=false;
+    $("answer").textContent=d.payload.answer;$("reply").value=d.reply||"";$("confirm").checked=false;$("invite").checked=false;
     $("approve").disabled=!!d.approved;$("approve-form").hidden=!!d.approved;status("");
   }
   $("login-form").addEventListener("submit",busy($("login-form").querySelector("button"),async()=>{
@@ -40,14 +40,14 @@ if(document.body.dataset.role==="author"){
   $("next").addEventListener("click",async()=>{offset+=50;try{await load()}catch(e){status(e.message)}});
   $("approve-form").addEventListener("submit",busy($("approve"),async()=>{
     if(!current||!$("confirm").checked)return;
-    await api("/author/requests/"+encodeURIComponent(current)+"/approve","POST",{text:$("reply").value,confirm:true,consultation_invited:false});
+    await api("/author/requests/"+encodeURIComponent(current)+"/approve","POST",{text:$("reply").value,confirm:true,consultation_invited:!$("invite-row").hidden&&$("invite").checked});
     current=null;$("reply").value="";$("answer").textContent="";$("context").textContent="";$("detail").hidden=true;await load();status("Ответ одобрен. Он будет доступен участнику после установленного срока.");
   }));
   load().catch(e=>{if(e.code!==401)status(e.message)});
 }else{
   let transfer=null;try{const raw=sessionStorage.getItem("granitsy-feedback-transfer");sessionStorage.removeItem("granitsy-feedback-transfer");if(raw)transfer=JSON.parse(raw)}catch{}
   async function load(){const r=await api("/requests");items(r.items,open)}
-  async function open(id){const r=await api("/requests/"+encodeURIComponent(id));current=id;$("detail").hidden=false;$("submitted").textContent=r.answer||"";$("review").textContent=r.text||r.message||labels[r.status]||r.status;$("signature").textContent=r.signature||"";$("cancel").hidden=r.status==="cancelled";}
+  async function open(id){const r=await api("/requests/"+encodeURIComponent(id));current=id;$("detail").hidden=false;$("submitted").textContent=r.answer||"";$("review").textContent=r.text||r.message||labels[r.status]||r.status;$("signature").textContent=r.signature||"";$("invite").hidden=!(r.consultation_invited&& !$("consult-link").hidden);$("cancel").hidden=r.status==="cancelled";}
   $("refresh").addEventListener("click",busy($("refresh"),async()=>{await load();if(current)await open(current)}));
   $("cancel").addEventListener("click",busy($("cancel"),async()=>{
     if(!current||!window.confirm("Удалить отправленный ответ и полученный разбор?"))return;
@@ -65,6 +65,7 @@ if(document.body.dataset.role==="author"){
   (async()=>{
     const [config,source]=await Promise.all([api("/status"),api("/sources")]);
     policy=config.policy_version;
+    $("consult-link").hidden=!config.consultations;
     $("safety").textContent=config.safety;
     $("consent-text").textContent+=" Срок хранения на сервере: "+config.retention_days+" дней. Внешнему ИИ текст не передаётся.";
     if(config.privacy_url){const u=new URL(config.privacy_url);if(u.protocol==="https:"){$("privacy").href=u.href;$("privacy").hidden=false}}

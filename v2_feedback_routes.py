@@ -16,6 +16,8 @@ from werkzeug.security import check_password_hash
 from cryptography.fernet import Fernet
 import paid_access as paid
 from v2_feedback_store import Store, Conflict
+from v2_consultation import Consultations
+from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 bp = Blueprint("individual_feedback", __name__, url_prefix="/api/v2/feedback")
 ui = Blueprint("individual_feedback_ui", __name__)
@@ -75,6 +77,21 @@ def _store(url, key, identity):
 
 def store(cfg):
     return _store(*cfg[:3])
+
+
+def consultation_settings():
+    if os.getenv("V2_CONSULTATIONS_ENABLED") != "1":
+        return None
+    try:
+        retention = int(os.getenv("V2_CONSULTATION_RETENTION_DAYS", ""))
+        duration = int(os.getenv("V2_CONSULTATION_DURATION_MINUTES", ""))
+        policy = os.getenv("V2_CONSULTATION_POLICY_VERSION", "")
+        url = urlsplit(os.getenv("V2_CONSULTATION_PRIVACY_URL", ""))
+        if not 1 <= retention <= 365 or not 15 <= duration <= 120 or not re.fullmatch(r"[A-Za-z0-9_.-]{1,80}", policy) or url.scheme != "https" or not url.hostname or url.username or url.password:
+            return None
+        return retention*86400, duration, policy, url.geturl()
+    except (ValueError, TypeError):
+        return None
 
 
 def reply(payload, status=200):
@@ -150,7 +167,7 @@ def guarded(role):
 @bp.get("/status")
 @guarded("participant")
 def status(db, cfg, ts, actor):
-    return reply({"available": True, "policy_version": cfg[4], "retention_days": cfg[5]//86400,
+    return reply({"available": True, "consultations": consultation_settings() is not None, "policy_version": cfg[4], "retention_days": cfg[5]//86400,
                   "privacy_url": os.getenv("V2_FEEDBACK_PRIVACY_URL", ""), "safety": SAFETY, "external_ai": False})
 
 
@@ -229,7 +246,7 @@ def queue(db, cfg, ts, actor):
     offset = int(request.args.get("offset", "0"))
     if not 0 <= offset <= 100000:
         raise ValueError("Offset")
-    return reply({"items": db.queue(ts, offset)})
+    return reply({"items": db.queue(ts, offset), "consultations": consultation_settings() is not None})
 
 
 @bp.get("/author/requests/<id>")
@@ -250,9 +267,9 @@ def author_approve(db, cfg, ts, actor, id):
     if not isinstance(d["text"], str) or not d["text"].strip() or len(d["text"]) > 12000:
         raise ValueError("Reply")
     # Consultation availability is not configured in this stage. Never promise a session.
-    if d["consultation_invited"] is not False:
+    if type(d["consultation_invited"]) is not bool or (d["consultation_invited"] and consultation_settings() is None):
         raise ValueError("Consultations not configured")
-    result = db.approve(id, ts, d["text"], False, author_verified=True)
+    result = db.approve(id, ts, d["text"], d["consultation_invited"], author_verified=True)
     return reply(result) if result else reply({"error": "Обращение не найдено."}, 404)
 
 
@@ -333,17 +350,139 @@ def asset(name):
     if settings() is None:
         return reply({"error": "Недоступно."}, 404)
     types = {"feedback.js": "application/javascript", "feedback.css": "text/css",
-             "feedback-entry.js": "application/javascript"}
+             "feedback-entry.js": "application/javascript", "consultation.js": "application/javascript"}
     if name not in types:
         return reply({"error": "Недоступно."}, 404)
     return send_file(ROOT / name, mimetype=types[name])
+
+
+def consultation_guard(role):
+    def decorate(fn):
+        @guarded(role)
+        @wraps(fn)
+        def wrapped(db, cfg, ts, actor, *args, **kwargs):
+            settings = consultation_settings()
+            if settings is None:
+                return reply({"error": "Запись на консультацию пока не подключена."}, 404)
+            return fn(Consultations(db), settings, ts, actor, *args, **kwargs)
+        return wrapped
+    return decorate
+
+
+@bp.get("/consultations/status")
+@consultation_guard("participant")
+def consultation_status(db, cfg, ts, actor):
+    return reply({"policy_version": cfg[2], "retention_days": cfg[0]//86400,
+                  "duration_minutes": cfg[1], "privacy_url": cfg[3]})
+
+
+@bp.post("/consultations")
+@consultation_guard("participant")
+def consultation_create(db, cfg, ts, actor):
+    d = body()
+    if set(d) != {"request_id","timezone","slots","consent","policy_version"} or d["consent"] is not True or d["policy_version"] != cfg[2]:
+        raise ValueError("Consent and allowed fields")
+    if not isinstance(d["request_id"], str) or not ID.fullmatch(d["request_id"]):
+        raise ValueError("ID")
+    zone = d["timezone"]
+    if not isinstance(zone,str) or len(zone)>80:
+        raise ValueError("Timezone")
+    try:
+        ZoneInfo(zone)
+    except (ValueError, ZoneInfoNotFoundError):
+        raise ValueError("Timezone")
+    slots=d["slots"]
+    if not isinstance(slots,list) or not 1<=len(slots)<=3 or any(type(x) is not int or not ts < x < ts+cfg[0]-cfg[1]*60 for x in slots) or len(set(slots))!=len(slots):
+        raise ValueError("Slots")
+    if not db.store.allow("consultation-submit", actor, ts, 3, 86400):
+        return reply({"error": "Достигнут дневной лимит заявок."},429)
+    result, created=db.create(actor,d["request_id"],zone,sorted(slots),ts,*cfg[:1],cfg[2],cfg[1])
+    return reply(result,201 if created else 200)
+
+
+@bp.get("/consultations")
+@consultation_guard("participant")
+def consultation_list(db,cfg,ts,actor):
+    return reply({"items":db.list(ts,owner=actor)})
+
+
+@bp.get("/consultations/<id>")
+@consultation_guard("participant")
+def consultation_get(db,cfg,ts,actor,id):
+    result=db.get(id,ts,owner=actor)
+    return reply(result) if result else reply({"error":"Заявка не найдена."},404)
+
+
+@bp.post("/consultations/<id>/respond")
+@consultation_guard("participant")
+def consultation_respond(db,cfg,ts,actor,id):
+    d=body()
+    if set(d)!={"action","slot"} or d["action"] not in ("accept","decline") or type(d["slot"]) is not int:
+        raise ValueError("Response")
+    result=db.change(id,ts,d["action"],owner=actor,slot=d["slot"])
+    return reply(result) if result else reply({"error":"Заявка не найдена."},404)
+
+
+@bp.delete("/consultations/<id>")
+@consultation_guard("participant")
+def consultation_cancel(db,cfg,ts,actor,id):
+    result=db.change(id,ts,"cancel",owner=actor)
+    return reply(result) if result else reply({"error":"Заявка не найдена."},404)
+
+
+@bp.get("/author/consultations")
+@consultation_guard("author")
+def author_consultations(db,cfg,ts,actor):
+    offset=int(request.args.get("offset","0"))
+    if not 0<=offset<=100000:
+        raise ValueError("Offset")
+    return reply({"items":db.list(ts,offset=offset)})
+
+
+@bp.get("/author/consultations/<id>")
+@consultation_guard("author")
+def author_consultation_detail(db,cfg,ts,actor,id):
+    result=db.get(id,ts)
+    return reply(result) if result else reply({"error":"Заявка не найдена."},404)
+
+
+@bp.post("/author/consultations/<id>")
+@consultation_guard("author")
+def author_consultation_change(db,cfg,ts,actor,id):
+    d=body()
+    if set(d)!={"action","slot","confirm"} or d["confirm"] is not True or d["action"] not in ("propose","confirm","cancel") or (d["action"]!="cancel" and type(d["slot"]) is not int):
+        raise ValueError("Action")
+    result=db.change(id,ts,d["action"],slot=d["slot"])
+    return reply(result) if result else reply({"error":"Заявка не найдена."},404)
+
+
+@ui.get("/v2/consultation")
+def consultation_page():
+    if settings() is None or consultation_settings() is None:
+        return reply({"error":"Недоступно."},404)
+    try:
+        if not paid.session_email(request.cookies.get(paid.COOKIE_NAME,"")):
+            return redirect("/")
+    except Exception:
+        return reply({"error":"Проверка доступа временно недоступна."},503)
+    return send_file(ROOT/"consultation.html",mimetype="text/html")
+
+
+@ui.get("/v2/author/consultations")
+def author_consultation_page():
+    if settings() is None or consultation_settings() is None:
+        return reply({"error":"Недоступно."},404)
+    return send_file(ROOT/"consultation-author.html",mimetype="text/html")
 
 
 def purge_expired():
     cfg = settings()
     if cfg is None:
         raise RuntimeError("Feedback not configured")
-    store(cfg).purge(now())
+    db=store(cfg)
+    ts=now()
+    db.purge(ts)
+    Consultations(db).purge(ts)
 
 
 if __name__ == "__main__":
