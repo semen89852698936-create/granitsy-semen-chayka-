@@ -36,13 +36,13 @@ def run():
                 assert page.locator("[data-learning-phase] .chapter").count() == 12
                 expect(page.locator("#learning-cycle")).to_be_visible()
                 for chapter_index in range(12):
-                    page.locator(f\'[data-learning-phase] .chapter[data-i="{chapter_index}"]\').click()
-                    bridge = page.locator(f\'[data-chapter-bridge="{chapter_index}"]\')
+                    page.locator(f'[data-learning-phase] .chapter[data-i="{chapter_index}"]').click()
+                    bridge = page.locator(f'[data-chapter-bridge="{chapter_index}"]')
                     expect(bridge).to_be_visible()
                     if chapter_index == 10:
-                        assert bridge.locator(\'[data-action="mode"]\').count() == 0
+                        assert bridge.locator('[data-action="mode"]').count() == 0
                     nav("Главная")
-                page.locator(\'#learning-cycle [data-action="mode"][data-i="1"]\').click()
+                page.locator('#learning-cycle [data-action="mode"][data-i="1"]').click()
                 expect(page.locator("[data-dialogue-method]")).to_be_visible()
                 expect(page.locator("#guide-work")).to_be_visible()
                 nav("Мой портрет")
@@ -54,6 +54,7 @@ def run():
                     nav("Мой портрет")
                 def answer(i, v):
                     page.locator(f'input[data-q="{i}"][value="{v}"]').check()
+                    expect(page.locator(f'[data-survey-feedback="{i}"] .feedback')).to_be_visible()
                 def submit():
                     update.click()
                     expect(report).to_contain_text("Мой психологический портрет")
@@ -144,6 +145,8 @@ def run():
                 fit()
                 report.locator("details > summary").first.click()
                 fit()
+                # All 180 choice-specific teaching notes must exist and differ.
+                assert page.evaluate("""() => dialogueTeaching.length===12 && dialogueTeaching.every(c=>c.length===3&&c.every(q=>q.length===5&&q.every(s=>s.length>60))) && new Set(dialogueTeaching.flat(2)).size===180""")
                 # 8. Five options and own answer in all chapter question surfaces.
                 fresh()
                 for i in range(12):
@@ -155,6 +158,8 @@ def run():
                         assert page.locator('#dialogue-own').count() == 1
                         expect(page.locator('[data-dialogue-next]')).to_be_disabled()
                         page.locator('[data-dialogue-choice]').first.click()
+                        expect(page.locator('[data-dialogue-feedback]')).to_contain_text('Разбор твоего ответа')
+                        assert len(page.locator('[data-dialogue-feedback] p').first.inner_text()) > 60
                         expect(page.locator('[data-dialogue-next]')).to_be_enabled()
                         page.locator('[data-dialogue-next]').click()
                     expect(page.locator('[data-dialogue-result]')).to_contain_text("Твой общий разбор")
