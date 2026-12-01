@@ -32,6 +32,19 @@ def run():
                 page.on("pageerror", lambda e: errors.append(str(e)))
                 page.goto(url)
                 nav = lambda name: page.locator(".nav").get_by_role("button", name=name, exact=False).click()
+                assert page.locator("[data-learning-phase]").count() == 4
+                assert page.locator("[data-learning-phase] .chapter").count() == 12
+                expect(page.locator("#learning-cycle")).to_be_visible()
+                for chapter_index in range(12):
+                    page.locator(f\'[data-learning-phase] .chapter[data-i="{chapter_index}"]\').click()
+                    bridge = page.locator(f\'[data-chapter-bridge="{chapter_index}"]\')
+                    expect(bridge).to_be_visible()
+                    if chapter_index == 10:
+                        assert bridge.locator(\'[data-action="mode"]\').count() == 0
+                    nav("Главная")
+                page.locator(\'#learning-cycle [data-action="mode"][data-i="1"]\').click()
+                expect(page.locator("[data-dialogue-method]")).to_be_visible()
+                expect(page.locator("#guide-work")).to_be_visible()
                 nav("Мой портрет")
                 report = page.locator("#cumulative-portrait")
                 update = page.locator('[data-action="recommend"]')
