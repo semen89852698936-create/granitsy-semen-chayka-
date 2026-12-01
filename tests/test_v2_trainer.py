@@ -29,7 +29,7 @@ class V2Test(unittest.TestCase):
         data = json.loads(re.search(r"const data=(\{.*?\});\s*const \{chapters", html, re.S).group(1))
         # Individually authored follow-up material: completed chapters only.
         individual = [c["followUp"] for ch in data["chapters"] for c in ch["cases"] if "followUp" in c]
-        self.assertGreaterEqual(len(individual), 50)
+        self.assertGreaterEqual(len(individual), 60)
         self.assertEqual(len({f["question"] for f in individual}), len(individual))
         self.assertTrue(all(f["question"] and len(f["choices"]) == 5 and len({o["label"] for o in f["choices"]}) == 5 for f in individual))
         individual_choices = [o for f in individual for o in f["choices"]]
