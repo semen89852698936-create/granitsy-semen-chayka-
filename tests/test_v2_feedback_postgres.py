@@ -7,6 +7,7 @@ from sqlalchemy import create_engine
 from sqlalchemy.engine import make_url
 from cryptography.fernet import Fernet
 from v2_feedback_store import Base, Store, Conflict
+from v2_consultation import Consultations
 
 URL = os.getenv("V2_FEEDBACK_TEST_DB","")
 
@@ -55,6 +56,20 @@ class PostgresTests(unittest.TestCase):
         a,b=self.parallel(lambda:self.db.allow("rate","identity",1000,1,600),
                           lambda:self.db.allow("rate","identity",1000,1,600))
         self.assertEqual(sum([a,b]),1)
+
+    def test_consultation_overlapping_confirmations(self):
+        consult=Consultations(self.db)
+        owners=[self.db.owner("a@example.invalid"),self.db.owner("b@example.invalid")]
+        ids=[]
+        for i,owner in enumerate(owners):
+            r,_=consult.create(owner,"synthetic-consultation-"+str(i),"UTC",[20000],1000,86400,"test",40)
+            ids.append(r["id"])
+            consult.change(r["id"],1001,"propose",slot=20000+i*60)
+            consult.change(r["id"],1002,"accept",owner=owner,slot=20000+i*60)
+        a,b=self.parallel(lambda:consult.change(ids[0],1003,"confirm",slot=20000),
+                          lambda:consult.change(ids[1],1003,"confirm",slot=20060))
+        self.assertEqual(sum(x=="conflict" for x in (a,b)),1)
+        self.assertEqual(sum(consult.get(x,1004)["status"]=="confirmed" for x in ids),1)
 
 
 if __name__=="__main__":

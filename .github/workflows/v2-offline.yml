@@ -41,6 +41,7 @@ jobs:
         run: |
           python3 tests/test_v2_portrait_browser.py
           python3 tests/test_v2_feedback_browser.py
+          python3 tests/test_v2_consultation_browser.py
 
   feedback-postgres:
     runs-on: ubuntu-24.04

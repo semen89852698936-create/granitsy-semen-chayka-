@@ -71,6 +71,17 @@ class ConsultationTests(unittest.TestCase):
         self.assertEqual(self.call("DELETE","/consultations/"+id).json["status"],"cancelled")
         self.assertEqual(self.change(other,"confirm",slot+60).json["status"],"confirmed")
 
+    def test_invitation_release(self):
+        data={"request_id":"synthetic-answer-001","source":"follow:0-0","answer":"Вымышленный ответ",
+              "consent":True,"policy_version":"review-v1","urgent":False}
+        id=self.call("POST","/requests",data).json["id"]
+        self.login()
+        self.assertEqual(self.call("POST","/author/requests/"+id+"/approve",
+            {"text":"Учебный ответ","confirm":True,"consultation_invited":True},self.author).status_code,200)
+        self.assertNotIn("consultation_invited",self.call("GET","/requests/"+id).json)
+        self.now+=3*3600
+        self.assertTrue(self.call("GET","/requests/"+id).json["consultation_invited"])
+
     def test_disabled(self):
         with patch.object(api,"consultation_settings",return_value=None):
             self.assertEqual(self.call("POST","/consultations",self.data).status_code,404)
