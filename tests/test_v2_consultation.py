@@ -25,7 +25,7 @@ class ConsultationTests(unittest.TestCase):
         self.db=Store(engine,Fernet.generate_key(),b"k"*32)
         self.now=100000
         cfg=("test",b"",b"",generate_password_hash("synthetic"),"review-v1",86400*30)
-        for key,value in (("settings",cfg),("store",self.db),("consultation_settings",(86400*30,40,"consult-v1","https://example.invalid/privacy"))):
+        for key,value in (("settings",cfg),("store",self.db),("consultation_settings",(86400*30,30,"consult-v1","https://example.invalid/privacy"))):
             p=patch.object(api,key,return_value=value);p.start();self.addCleanup(p.stop)
         p=patch.object(api,"now",side_effect=lambda:self.now);p.start();self.addCleanup(p.stop)
         p=patch.object(api.paid,"session_email",side_effect=lambda token:{"A":"a@example.invalid","B":"b@example.invalid"}.get(token));p.start();self.addCleanup(p.stop)
@@ -50,6 +50,7 @@ class ConsultationTests(unittest.TestCase):
         return self.call("POST","/author/consultations/"+id,{"action":action,"slot":slot,"confirm":True},self.author)
 
     def test_schedule(self):
+        self.assertEqual(self.call("GET","/consultations/status").json["duration_minutes"],30)
         self.assertEqual(self.call("POST","/consultations",{**self.data,"consent":False}).status_code,400)
         self.assertEqual(self.call("POST","/consultations",{**self.data,"portrait":"not permitted"}).status_code,400)
         id=self.create()

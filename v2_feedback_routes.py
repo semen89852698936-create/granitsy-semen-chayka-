@@ -87,7 +87,7 @@ def consultation_settings():
         duration = int(os.getenv("V2_CONSULTATION_DURATION_MINUTES", ""))
         policy = os.getenv("V2_CONSULTATION_POLICY_VERSION", "")
         url = urlsplit(os.getenv("V2_CONSULTATION_PRIVACY_URL", ""))
-        if not 1 <= retention <= 365 or not 15 <= duration <= 120 or not re.fullmatch(r"[A-Za-z0-9_.-]{1,80}", policy) or url.scheme != "https" or not url.hostname or url.username or url.password:
+        if not 1 <= retention <= 365 or duration != 30 or not re.fullmatch(r"[A-Za-z0-9_.-]{1,80}", policy) or url.scheme != "https" or not url.hostname or url.username or url.password:
             return None
         return retention*86400, duration, policy, url.geturl()
     except (ValueError, TypeError):

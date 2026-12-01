@@ -17,7 +17,7 @@ def run():
             page.on("pageerror",lambda e:errors.append(str(e)))
             state={"created":False,"status":"pending","slots":[],"proposed_at":None}
             def view():
-                return {"id":ID,"submitted_at":100000,"expires_at":9999999999,"duration_minutes":40,
+                return {"id":ID,"submitted_at":100000,"expires_at":9999999999,"duration_minutes":30,
                         "status":state["status"],"slots":state["slots"],"proposed_at":state["proposed_at"]}
             def handler(route):
                 req=route.request;path=req.url.split(BASE,1)[-1].split("?",1)[0]
@@ -32,7 +32,7 @@ def run():
                 path=path[len(prefix):];code=200;data={}
                 d=req.post_data_json if req.post_data else None
                 if req.method in ("POST","DELETE"):posts.append((path,d))
-                if path=="/consultations/status":data={"policy_version":"test","retention_days":30,"duration_minutes":40,"privacy_url":BASE+"/privacy"}
+                if path=="/consultations/status":data={"policy_version":"test","retention_days":30,"duration_minutes":30,"privacy_url":BASE+"/privacy"}
                 elif path=="/consultations" and req.method=="POST":
                     state["created"]=True;state["slots"]=d["slots"];data=view();code=201
                 elif path in ("/consultations","/author/consultations"):data={"items":[view()] if state["created"] else []}
@@ -51,6 +51,7 @@ def run():
             ctx.route("**/*",handler)
             page.goto(BASE+"/v2/consultation")
             expect(page.locator("#send")).to_be_enabled()
+            expect(page.locator("#form")).to_contain_text("Консультация длится 30 минут, в удобное для вас время, бесплатно.")
             slot=page.evaluate("new Date(Date.now()+86400000).toISOString().slice(0,16)")
             page.locator("#slot1").fill(slot)
             page.locator("#send").click()

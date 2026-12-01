@@ -58,6 +58,6 @@ if(author){
     const result=await api(path,"POST",{...payload,request_id:requestId});
     $("form").reset();last=null;requestId=null;await load();await open(result.id);status("Заявка отправлена. Встреча ещё не назначена.");
   }));
-  (async()=>{const c=await api(path+"/status");policy=c.policy_version;$("duration").textContent="Продолжительность консультации: "+c.duration_minutes+" мин.";$("consent-text").textContent+=" Срок хранения: "+c.retention_days+" дней.";const u=new URL(c.privacy_url);if(u.protocol==="https:"){$("privacy").href=u.href;$("privacy").hidden=false}$("send").disabled=false;await load()})().catch(e=>status(e.message));
+  (async()=>{const c=await api(path+"/status");if(c.duration_minutes!==30)throw new Error("Запись временно недоступна.");policy=c.policy_version;$("consent-text").textContent+=" Срок хранения: "+c.retention_days+" дней.";const u=new URL(c.privacy_url);if(u.protocol==="https:"){$("privacy").href=u.href;$("privacy").hidden=false}$("send").disabled=false;await load()})().catch(e=>status(e.message));
 }
 })();
