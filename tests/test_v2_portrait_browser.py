@@ -233,6 +233,36 @@ def run():
                 nav("Дневник")
                 for j in range(1,4):
                     assert page.locator(f'[data-written-target="j{j}"]').count() == 5
+                # Verify every individually authored follow-up and all 600 review pairs in the rendered UI.
+                audit = page.evaluate("""() => {
+                    let checked=0;
+                    for(let i=0;i<chapters.length;i++){
+                        for(let j=0;j<chapters[i].cases.length;j++){
+                            chapter=i;caseId=j;selected=0;
+                            const f=chapters[i].cases[j].followUp;
+                            if(!f || f.choices.length!==5) throw Error('missing follow-up '+i+'-'+j);
+                            const key='own:follow:'+i+'-'+j;
+                            delete state.drafts[key];
+                            go('exercise');
+                            const panel=document.querySelector('[data-case-follow]');
+                            const labels=[...panel.querySelectorAll('[data-written-target="follow-answer"]')].map(e=>e.dataset.writtenValue);
+                            if(!panel.textContent.includes(f.question) || JSON.stringify(labels)!==JSON.stringify(f.choices.map(x=>x.label))) throw Error('follow-up question/options mismatch '+i+'-'+j);
+                            if(panel.querySelector('[data-action="case-save"]')) throw Error('premature save '+i+'-'+j);
+                            for(const choice of f.choices){
+                                const textarea=panel.querySelector('#follow-answer');
+                                textarea.value=choice.label;
+                                textarea.dispatchEvent(new Event('input',{bubbles:true}));
+                                const result=panel.querySelector('[data-case-result]');
+                                if(!result.textContent.includes(choice.comment)||!result.textContent.includes(choice.next)) throw Error('review mismatch '+i+'-'+j);
+                                checked++;
+                            }
+                            if(document.documentElement.scrollWidth>innerWidth+2) throw Error('case horizontal overflow '+i+'-'+j);
+                        }
+                    }
+                    return checked;
+                }""")
+                assert audit == 600
+                print(f"PASS: all 120 follow-up questions and 600 individual reviews at {width}x{height}")
                 print(f"PASS: chapter question surfaces and custom answer interaction; map, guides and journal at {width}x{height}")
                 assert not errors, errors
                 print(f"PASS: seven synthetic profile paths, Chromium {width}x{height}, no page errors or document overflow")
