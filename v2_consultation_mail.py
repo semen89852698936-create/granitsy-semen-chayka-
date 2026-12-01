@@ -6,7 +6,7 @@ from flask import Blueprint, jsonify, request
 import paid_access as paid
 
 bp = Blueprint("consultation_mail", __name__)
-MESSENGERS = {"telegram":"Telegram","whatsapp":"WhatsApp","max":"MAX","viber":"Viber","other":"Другой мессенджер"}
+MESSENGERS = {"telegram":"Telegram","whatsapp":"WhatsApp","max":"MAX"}
 PHONE = re.compile(r"[+0-9 ()-]{7,32}", re.ASCII)
 
 

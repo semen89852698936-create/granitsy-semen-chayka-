@@ -246,6 +246,7 @@ def run():
                 expect(preview.locator('input[name="last_name"]')).to_have_attribute("required","")
                 expect(preview.locator('input[type="tel"]')).to_be_visible()
                 expect(preview.locator("select")).to_be_visible()
+                assert preview.locator("select option").evaluate_all("(options) => options.map(o => o.value)") == ["", "telegram", "whatsapp", "max"]
                 expect(preview.locator('textarea[name="reason"]')).to_be_visible()
                 expect(preview.locator('textarea[name="reason"]')).to_have_attribute("required","")
                 assert preview.locator('input[type="datetime-local"]').count() == 0

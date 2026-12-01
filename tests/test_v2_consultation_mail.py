@@ -32,7 +32,7 @@ class MailTests(unittest.TestCase):
 
     def test_closed_invalid_and_failure(self):
         with patch.object(mail.paid,"send_email") as send, patch.object(mail.paid,"rate_allowed",return_value=True):
-            for bad in ({**DATA,"phone":"123"},{"phone":"+10000000000","messenger":"telegram","consent":False},{**DATA,"slot":1},{**DATA,"messenger":"unknown"},{**DATA,"reason":"   "},{**DATA,"reason":"а"*1001},{**DATA,"reason":123},{**DATA,"first_name":" "},{**DATA,"last_name":""},{**DATA,"last_name":"а"*81},{**DATA,"first_name":"Имя\nФамилия"}):
+            for bad in ({**DATA,"phone":"123"},{"phone":"+10000000000","messenger":"telegram","consent":False},{**DATA,"slot":1},{**DATA,"messenger":"unknown"},{**DATA,"messenger":"viber"},{**DATA,"messenger":"other"},{**DATA,"reason":"   "},{**DATA,"reason":"а"*1001},{**DATA,"reason":123},{**DATA,"first_name":" "},{**DATA,"last_name":""},{**DATA,"last_name":"а"*81},{**DATA,"first_name":"Имя\nФамилия"}):
                 self.assertEqual(self.post(bad).status_code,400)
             self.assertEqual(self.post(origin="https://else.invalid").status_code,403)
             with patch.dict(os.environ,{"V2_CONSULTATION_EMAIL":""}):
