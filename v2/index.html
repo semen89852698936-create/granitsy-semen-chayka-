@@ -201,8 +201,6 @@ function modeView(){return title('Самостоятельная работа','
 function animateCourseIntro(){
  const el=document.getElementById('course-hero-intro');
  if(!el||courseIntroPlayed||typeof IntersectionObserver!=='function'||typeof window.matchMedia!=='function'||window.matchMedia('(prefers-reduced-motion: reduce)').matches)return;
- const key='granitsy-v2-hero-intro-seen';
- try{if(localStorage.getItem(key)==='1'){courseIntroPlayed=true;return}}catch(e){}
  const full=el.textContent,spoken=document.createElement('span'),visual=document.createElement('span');
  spoken.className='course-intro-sr';spoken.textContent=full;
  visual.className='course-intro-chars';visual.setAttribute('aria-hidden','true');
@@ -212,7 +210,6 @@ function animateCourseIntro(){
   if(!el.isConnected){observer.disconnect();return}
   if(!entries.some(entry=>entry.isIntersecting))return;
   observer.disconnect();courseIntroPlayed=true;
-  try{localStorage.setItem(key,'1')}catch(e){}
   visual.classList.add('typing');
   setTimeout(()=>{if(visual.isConnected)visual.classList.add('finished')},Array.from(full).length*32+100);
  },{threshold:0.1});
