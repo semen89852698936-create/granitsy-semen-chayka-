@@ -236,6 +236,11 @@ def run():
                 expect(page.locator("#map-work")).to_be_visible()
                 expect(page.locator('#map-work textarea[id^="map-"]')).to_have_count(7)
                 expect(page.locator("#map-work")).not_to_contain_text("Исключения и опоры")
+                expect(page.locator("#map-work")).not_to_contain_text("На что опирается твоя рабочая гипотеза?")
+                expect(page.locator("#map-focus")).to_have_count(0)
+                expect(page.locator('[data-action="map-clear"]')).to_have_count(0)
+                page.locator('[data-action="map-review"]').click()
+                expect(page.locator("#map-result")).to_be_empty()
                 expect(page.locator('label[for="map-6"]')).to_have_text("6. Рабочая гипотеза")
                 expect(page.locator('label[for="map-7"]')).to_have_text("7. Следующий шаг")
                 expect(page.locator("#map-5")).to_have_count(0)
@@ -245,7 +250,6 @@ def run():
                 expect(page.locator("#map-7")).to_have_value("Следующий шаг")
                 for field in page.locator('#map-work textarea[id^="map-"]').all():
                     field.fill("Учебное наблюдение")
-                page.locator('input[name="map-q1"][value="0"]').check()
                 page.locator('[data-action="map-review"]').click()
                 map_result = page.locator("#map-result")
                 expect(map_result.locator(".card .note")).to_have_count(1)
@@ -253,12 +257,15 @@ def run():
                 assert map_result.locator('[data-action="chapter-tasks"]').count() == 0
                 page.locator('input[name="map-q0"][value="0"]').check()
                 page.locator('[data-action="map-review"]').click()
-                expect(map_result.locator(".card .note")).to_have_count(2)
+                expect(map_result.locator(".card .note")).to_have_count(1)
                 for recommendation in map_result.locator(".card .note").all():
                     expect(recommendation).to_contain_text("Как оценить результат:")
                 expect(map_result).not_to_contain_text("Письменные наблюдения сохранены")
                 expect(map_result).not_to_contain_text("Исключения и опоры")
                 assert len(stored()["drafts"]["map"]["finished"]["items"]) == 7
+                assert len(stored()["drafts"]["map"]["finished"]["choices"]) == 1
+                assert "focus" not in stored()["drafts"]["map"]["finished"]
+                assert all(x["label"] != "Выбранная тема" for x in stored()["analysisLog"][0]["answers"])
                 # 7. Fully filled profile; exercise options limited and all details fit.
                 fresh()
                 for i in range(30):
@@ -410,8 +417,8 @@ def run():
                 nav("Мой портрет")
                 assert page.locator('[data-own-key^="survey:"]').count() == 30
                 assert page.locator('[data-written-target^="map-"]').count() == 35
-                for j in range(2):
-                    assert page.locator(f'input[name="map-q{j}"]').count() == 5
+                assert page.locator('input[name="map-q0"]').count() == 5
+                assert page.locator('input[name="map-q1"]').count() == 0
                 for i in range(3):
                     page.evaluate(f"mode={i};go('mode')")
                     assert page.locator("#guide-unsafe").count() == 0
