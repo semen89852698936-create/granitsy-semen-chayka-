@@ -148,16 +148,43 @@ def run():
                 # All 180 choice-specific teaching notes must exist and differ.
                 assert page.evaluate(r"""() => dialogueTeaching.length===12 && dialogueTeaching.every(c=>c.length===3&&c.every(q=>q.length===5&&q.every(s=>s.length>=330 && s.split("\n\n").length===4))) && new Set(dialogueTeaching.flat(2)).size===180""")
                 assert page.evaluate('() => dialogueTeaching[3].every(q=>q.every(s=>s.split("\\n\\n").length===4 && s.length>500))')
+                # Compare the DOM with the authored notes, not obsolete editorial phrases.
+                def normalized(text):
+                    return " ".join(text.split())
+                def check_dialogue_feedback(i, j, k):
+                    expected = page.evaluate("([i,j,k]) => dialogueTeaching[i][j][k]", [i,j,k]).split("\n\n")
+                    feedback = page.locator('[data-dialogue-feedback]')
+                    expect(feedback).to_contain_text("Разбор твоего ответа")
+                    actual = feedback.locator("p").all_text_contents()
+                    assert len(expected) == 4
+                    assert [normalized(x) for x in actual[:4]] == [normalized(x) for x in expected], f"dialogue feedback mismatch {i}-{j}-{k}"
+                    next_text = page.evaluate("([i,j,k]) => j===2 ? chapterDialogues[i].questions[j].options[k].next || '' : ''", [i,j,k])
+                    assert len(actual) == 4 + bool(next_text), f"unexpected paragraph count {i}-{j}-{k}"
+                    if next_text:
+                        assert normalized(actual[4]) == normalized("Что попробовать: " + next_text)
+                # All 180 notes (including risk options) through the HTML renderer.
+                rendered = page.evaluate(r"""() => {
+                    let checked=0;
+                    const normalize=s=>s.replace(/\s+/g,' ').trim();
+                    for(let i=0;i<12;i++)for(let j=0;j<3;j++)for(let k=0;k<5;k++){
+                        const target=document.createElement('div');
+                        target.innerHTML=dialogueAnswerFeedback(i,j,{...chapterDialogues[i].questions[j].options[k],choice:k});
+                        const actual=[...target.querySelectorAll('p')].slice(0,4).map(p=>normalize(p.textContent));
+                        const expected=dialogueTeaching[i][j][k].split('\n\n').map(normalize);
+                        if(JSON.stringify(actual)!==JSON.stringify(expected))throw Error('dialogue renderer mismatch '+i+'-'+j+'-'+k);
+                        checked++;
+                    }
+                    return checked;
+                }""")
+                assert rendered == 180
                 fresh()
                 page.evaluate("chapter=3;go('lesson')")
                 page.locator('[data-dialogue-choice]').first.click()
-                feedback = page.locator('[data-dialogue-feedback]')
-                expect(feedback).to_contain_text('Пока мы не знаем, происходит ли это именно у тебя.')
-                expect(feedback).to_contain_text('Отвечу вечером')
-                assert feedback.locator('p').count() == 4
+                check_dialogue_feedback(3, 0, 0)
+                previous = page.locator('[data-dialogue-feedback]').locator("p").all_text_contents()
                 page.locator('[data-dialogue-choice]').nth(1).click()
-                expect(feedback).to_contain_text('Какая из текущих задач тогда переносится?')
-                expect(feedback).not_to_contain_text('Отвечу вечером')
+                check_dialogue_feedback(3, 0, 1)
+                assert previous != page.locator('[data-dialogue-feedback]').locator("p").all_text_contents()
                 fresh()
                 # 8. Five options and own answer in all chapter question surfaces.
                 fresh()
@@ -169,9 +196,15 @@ def run():
                         assert page.locator('[data-dialogue-choice]').count() == 5
                         assert page.locator('#dialogue-own').count() == 1
                         expect(page.locator('[data-dialogue-next]')).to_be_disabled()
+                        # Risk choices intentionally end the dialogue; dedicated tests below cover that path.
+                        risk_choices = page.evaluate("([i,j]) => chapterDialogues[i].risk.filter(r=>r[0]===j).map(r=>r[1])", [i,j])
+                        for k in range(5):
+                            if k in risk_choices:
+                                continue
+                            page.locator('[data-dialogue-choice]').nth(k).click()
+                            check_dialogue_feedback(i, j, k)
                         page.locator('[data-dialogue-choice]').first.click()
-                        expect(page.locator('[data-dialogue-feedback]')).to_contain_text('Разбор твоего ответа')
-                        assert len(page.locator('[data-dialogue-feedback] p').first.inner_text()) > 60
+                        check_dialogue_feedback(i, j, 0)
                         expect(page.locator('[data-dialogue-next]')).to_be_enabled()
                         page.locator('[data-dialogue-next]').click()
                     expect(page.locator('[data-dialogue-result]')).to_contain_text("Твой общий разбор")
