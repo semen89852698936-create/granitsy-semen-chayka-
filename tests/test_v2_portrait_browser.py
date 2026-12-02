@@ -234,6 +234,15 @@ def run():
                 assert report.locator("[data-portrait-task]").count() == 0
                 assert page.locator("#map-unsafe").count() == 0
                 expect(page.locator("#map-work")).to_be_visible()
+                expect(page.locator('#map-work textarea[id^="map-"]')).to_have_count(7)
+                expect(page.locator("#map-work")).not_to_contain_text("Исключения и опоры")
+                expect(page.locator('label[for="map-6"]')).to_have_text("6. Рабочая гипотеза")
+                expect(page.locator('label[for="map-7"]')).to_have_text("7. Следующий шаг")
+                expect(page.locator("#map-5")).to_have_count(0)
+                # Legacy draft IDs remain stable when the sixth section is removed.
+                page.evaluate("setDraft('map',{f5:'Старый ответ',f6:'Гипотеза',f7:'Следующий шаг'});render()")
+                expect(page.locator("#map-6")).to_have_value("Гипотеза")
+                expect(page.locator("#map-7")).to_have_value("Следующий шаг")
                 for field in page.locator('#map-work textarea[id^="map-"]').all():
                     field.fill("Учебное наблюдение")
                 page.locator('input[name="map-q1"][value="0"]').check()
@@ -248,6 +257,8 @@ def run():
                 for recommendation in map_result.locator(".card .note").all():
                     expect(recommendation).to_contain_text("Как оценить результат:")
                 expect(map_result).not_to_contain_text("Письменные наблюдения сохранены")
+                expect(map_result).not_to_contain_text("Исключения и опоры")
+                assert len(stored()["drafts"]["map"]["finished"]["items"]) == 7
                 # 7. Fully filled profile; exercise options limited and all details fit.
                 fresh()
                 for i in range(30):
@@ -398,7 +409,7 @@ def run():
                 assert stored()["drafts"]["own:case:0-0"]["active"] is False
                 nav("Мой портрет")
                 assert page.locator('[data-own-key^="survey:"]').count() == 30
-                assert page.locator('[data-written-target^="map-"]').count() == 40
+                assert page.locator('[data-written-target^="map-"]').count() == 35
                 for j in range(2):
                     assert page.locator(f'input[name="map-q{j}"]').count() == 5
                 for i in range(3):
