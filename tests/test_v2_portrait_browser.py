@@ -154,7 +154,8 @@ def run():
                 page.reload()
                 nav("Мой портрет")
                 report = page.locator("#cumulative-portrait")
-                update = page.locator('[data-action="recommend"]')
+                expect(page.locator('[data-action="recommend"]')).to_have_count(0)
+                expect(page.locator("#app")).not_to_contain_text("Обновить мой психологический портрет")
                 def fresh():
                     page.evaluate("localStorage.clear()")
                     page.reload()
@@ -162,9 +163,6 @@ def run():
                 def answer(i, v):
                     page.locator(f'input[data-q="{i}"][value="{v}"]').check()
                     expect(page.locator(f'[data-survey-feedback="{i}"] .feedback')).to_be_visible()
-                def submit():
-                    update.click()
-                    expect(report).to_contain_text("Мой психологический портрет")
                 def open_detail(title):
                     report.locator("summary").filter(has_text=title).first.click()
                 def stored():
@@ -174,16 +172,23 @@ def run():
                 # 1. Empty and sparse answers; no inferred problems.
                 expect(report).to_contain_text("Портрет пока формируется")
                 answer(8, 4)
-                expect(report).to_contain_text("Прежний разбор не соответствует текущим ответам")
-                submit()
+                expect(report).not_to_contain_text("Прежний разбор не соответствует текущим ответам")
                 expect(report).to_contain_text("Опросник: 1/30")
                 expect(report).not_to_contain_text("Согласие ради сохранения близости")
                 fit()
+                # Custom answer replaces the current standard response without a manual refresh.
+                custom = page.locator('[data-own-key="survey:8"]')
+                custom.locator("..").locator("summary").click()
+                custom.fill("Собственное учебное наблюдение")
+                expect(report).to_contain_text("Собственное учебное наблюдение")
+                expect(report).to_contain_text("Опросник: 0/30")
+                custom.fill("")
+                expect(report).not_to_contain_text("Собственное учебное наблюдение")
+                expect(report).to_contain_text("Портрет пока формируется")
                 # 2. Convergent self-reports with a resource and limiting observation.
                 fresh()
                 for i, v in [(6, 4), (8, 4), (9, 0), (11, 3), (2, 4)]:
                     answer(i, v)
-                submit()
                 open_detail("Согласие ради сохранения близости")
                 expect(report.get_by_text("Что ограничивает эту гипотезу")).to_be_visible()
                 expect(report.get_by_text("Возможные опоры", exact=True)).to_be_visible()
@@ -199,11 +204,11 @@ def run():
                 answer(6, 0)
                 answer(8, 0)
                 answer(11, 0)
-                submit()
                 expect(report).not_to_contain_text("Согласие ради сохранения близости")
-                assert len(stored()["analysisLog"]) == before + 1
-                submit()
-                assert len(stored()["analysisLog"]) == before + 1
+                assert len(stored()["analysisLog"]) == before + 3
+                nav("Главная")
+                nav("Мой портрет")
+                assert len(stored()["analysisLog"]) == before + 3
                 page.reload()
                 nav("Мой портрет")
                 expect(page.locator('input[data-q="6"][value="0"]')).to_be_checked()
@@ -214,7 +219,6 @@ def run():
                 fresh()
                 for i, v in [(6, 4), (8, 4)]:
                     answer(i, v)
-                submit()
                 page.evaluate("""() => {
                     recordAnalysis('map','Прежний разбор',[{label:'Факты',value:'Вымышленный пример'}],['Старый комментарий'],['СТАРЫЙ СОВЕТ']);
                     setDraft('reflection:2',{choices:[3,3]});
@@ -223,7 +227,6 @@ def run():
                 expect(report).to_contain_text("Условия выбора требуют внимания")
                 assert report.locator("[data-portrait-task]").count() == 0
                 expect(report).not_to_contain_text("СТАРЫЙ СОВЕТ")
-                submit()
                 assert len(stored()["analysisLog"][0]["steps"]) == 1
                 assert "безопасная независимая помощь" in stored()["analysisLog"][0]["steps"][0]
                 # 5. Fictional safety scenario must not be treated as a real threat.
@@ -234,7 +237,6 @@ def run():
                 # 6. Draft risk in the scenario map and explicit stop.
                 fresh()
                 answer(8, 4)
-                submit()
                 page.locator('input[name="map-q0"][value="3"]').check()
                 expect(report).to_contain_text("Условия выбора требуют внимания")
                 assert report.locator("[data-portrait-task]").count() == 0
@@ -290,7 +292,6 @@ def run():
                 fresh()
                 for i in range(30):
                     answer(i, 4 if i not in (2,14,20,23,26,27,28,29) else 0)
-                submit()
                 expect(report).to_contain_text("Опросник: 30/30")
                 assert report.locator("details").count() >= 12
                 next_step = report.locator(".card").filter(has=page.get_by_role("heading", name="Мой следующий шаг", exact=True)).first
