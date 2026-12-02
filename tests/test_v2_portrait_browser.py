@@ -35,6 +35,11 @@ def run():
                 assert page.locator("[data-learning-phase]").count() == 4
                 assert page.locator("[data-learning-phase] .chapter").count() == 12
                 expect(page.locator("#learning-cycle")).to_be_visible()
+                labels = page.locator("#learning-cycle .eyebrow")
+                expect(labels).to_have_count(4)
+                assert labels.all_text_contents() == ["1. Наблюдай", "2. Разбирай", "3. Пробуй", "4. Проверяй"]
+                assert labels.evaluate_all("(els) => els.every(e => parseFloat(getComputedStyle(e).fontSize) >= 22 && parseInt(getComputedStyle(e).fontWeight) >= 700 && e.scrollWidth <= e.clientWidth+1)")
+                assert page.evaluate("document.documentElement.scrollWidth <= innerWidth+2")
                 for chapter_index in range(12):
                     page.locator(f'[data-learning-phase] .chapter[data-i="{chapter_index}"]').click()
                     bridge = page.locator(f'[data-chapter-bridge="{chapter_index}"]')
