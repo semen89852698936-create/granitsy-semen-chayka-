@@ -32,6 +32,18 @@ def run():
                 page.on("pageerror", lambda e: errors.append(str(e)))
                 page.goto(url)
                 nav = lambda name: page.locator(".nav").get_by_role("button", name=name, exact=False).click()
+                # The author removed the 30-day checklist; the course and portrait remain.
+                expect(page.locator('.nav [data-v="days"]')).to_have_count(0)
+                expect(page.locator("#app")).not_to_contain_text("дней практики")
+                page.evaluate("chapter=11;go('lesson')")
+                finish = page.get_by_role("button", name="Вернуться к моему пути", exact=True)
+                expect(finish).to_be_visible()
+                expect(page.locator('#app [data-v="days"]')).to_have_count(0)
+                finish.click()
+                assert page.evaluate("view === 'route'")
+                nav("О курсе")
+                expect(page.locator("#app")).not_to_contain_text("30-дневный практикум")
+                page.reload()
                 # Shared page navigation: no history on the initial home screen.
                 back = page.locator("#page-back")
                 top = page.locator("#page-top")
@@ -58,7 +70,7 @@ def run():
                 back.click()
                 assert page.evaluate("view === 'home'")
                 expect(back).to_be_disabled()
-                for section in ("portrait", "route", "practice", "tasks", "journal", "days", "about", "consultation"):
+                for section in ("portrait", "route", "practice", "tasks", "journal", "about", "consultation"):
                     page.locator(f'.nav [data-v="{section}"]').click()
                     expect(back).to_be_visible()
                     expect(back).to_be_enabled()
