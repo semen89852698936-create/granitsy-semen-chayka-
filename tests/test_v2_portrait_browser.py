@@ -32,6 +32,33 @@ def run():
                 page.on("pageerror", lambda e: errors.append(str(e)))
                 page.goto(url)
                 nav = lambda name: page.locator(".nav").get_by_role("button", name=name, exact=False).click()
+                # First visible opening: reveal letters once per browser, preserve the complete text.
+                notice = page.locator("#course-intro-notice")
+                intro_text = "Самостоятельный курс: изучай главы, разбирай жизненные ситуации и практикуйся в жизни."
+                letters = notice.locator(".course-intro-chars > span")
+                expect(letters).to_have_count(len(intro_text))
+                assert "".join(letters.all_text_contents()) == intro_text
+                expect(notice.locator(".course-intro-sr")).to_have_text(intro_text)
+                expect(notice.locator(".course-intro-chars")).to_have_attribute("aria-hidden", "true")
+                notice.scroll_into_view_if_needed()
+                expect(notice.locator(".course-intro-chars")).to_have_class("course-intro-chars typing")
+                assert letters.first.evaluate("(e) => parseFloat(getComputedStyle(e).animationDelay)") == 0
+                assert letters.last.evaluate("(e) => parseFloat(getComputedStyle(e).animationDelay)") > 2
+                expect(letters.last).to_have_css("opacity", "1", timeout=6000)
+                assert page.evaluate("localStorage.getItem('granitsy-v2-course-intro-seen')") == "1"
+                page.reload()
+                expect(notice).to_have_text(intro_text)
+                expect(notice.locator(".course-intro-chars")).to_have_count(0)
+                page.evaluate("localStorage.removeItem('granitsy-v2-course-intro-seen')")
+                page.emulate_media(reduced_motion="reduce")
+                page.reload()
+                expect(notice).to_have_text(intro_text)
+                expect(notice.locator(".course-intro-chars")).to_have_count(0)
+                page.emulate_media(reduced_motion="no-preference")
+                page.reload()
+                notice.scroll_into_view_if_needed()
+                expect(letters.last).to_have_css("opacity", "1", timeout=6000)
+                page.reload()
                 # The author removed the 30-day checklist; the course and portrait remain.
                 expect(page.locator('.nav [data-v="days"]')).to_have_count(0)
                 expect(page.locator("#app")).not_to_contain_text("дней практики")
