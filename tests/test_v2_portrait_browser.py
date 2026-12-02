@@ -169,11 +169,16 @@ def run():
                     return page.evaluate(f"JSON.parse(localStorage.getItem('{KEY}'))")
                 def fit():
                     assert page.evaluate("document.documentElement.scrollWidth <= innerWidth + 2"), "page has horizontal overflow"
-                # 1. Empty and sparse answers; no inferred problems.
-                expect(report).to_contain_text("Портрет пока формируется")
+                # 1. Empty and sparse answers; no inferred problems or service explanations.
+                expect(report).not_to_contain_text("Свободный текст и записи дневника")
+                expect(report).not_to_contain_text("Портрет развивается вместе с тобой")
+                expect(page.locator(".top")).not_to_contain_text("Версия для обсуждения")
+                expect(page.locator(".end")).not_to_contain_text("Демонстрация работает")
+                expect(report).to_contain_text("По мере прохождения курса здесь будет формироваться твой психологический портрет с индивидуальными рекомендациями.")
                 answer(8, 4)
                 expect(report).not_to_contain_text("Прежний разбор не соответствует текущим ответам")
-                expect(report).to_contain_text("Опросник: 1/30")
+                expect(page.locator("#app .row").first).to_contain_text("1/30")
+                expect(report).not_to_contain_text("Опросник:")
                 expect(report).not_to_contain_text("Согласие ради сохранения близости")
                 fit()
                 # Custom answer replaces the current standard response without a manual refresh.
@@ -181,10 +186,10 @@ def run():
                 custom.locator("..").locator("summary").click()
                 custom.fill("Собственное учебное наблюдение")
                 expect(report).to_contain_text("Собственное учебное наблюдение")
-                expect(report).to_contain_text("Опросник: 0/30")
+                expect(page.locator("#app .row").first).to_contain_text("0/30")
                 custom.fill("")
                 expect(report).not_to_contain_text("Собственное учебное наблюдение")
-                expect(report).to_contain_text("Портрет пока формируется")
+                expect(report).to_contain_text("По мере прохождения курса здесь будет формироваться твой психологический портрет с индивидуальными рекомендациями.")
                 # 2. Convergent self-reports with a resource and limiting observation.
                 fresh()
                 for i, v in [(6, 4), (8, 4), (9, 0), (11, 3), (2, 4)]:
@@ -292,7 +297,7 @@ def run():
                 fresh()
                 for i in range(30):
                     answer(i, 4 if i not in (2,14,20,23,26,27,28,29) else 0)
-                expect(report).to_contain_text("Опросник: 30/30")
+                expect(page.locator("#app .row").first).to_contain_text("30/30")
                 assert report.locator("details").count() >= 12
                 next_step = report.locator(".card").filter(has=page.get_by_role("heading", name="Мой следующий шаг", exact=True)).first
                 assert 1 <= next_step.locator("[data-portrait-task]").count() <= 5
@@ -391,7 +396,7 @@ def run():
                 page.evaluate("chapter=0;caseId=0;selected=draft('case:0-0').choice;go('exercise')")
                 expect(page.locator('[data-action="case-continue"]')).to_be_visible()
                 page.locator('#follow-answer').fill("Собственное учебное наблюдение")
-                expect(page.locator('[data-case-result]')).to_contain_text("Индивидуальный разбор пока не подключён")
+                expect(page.locator('[data-case-result]')).to_contain_text("Разбор доступен для готовых вариантов ответа.")
                 page.locator('[data-action="case-save"]').click()
                 assert len([r for r in stored()["analysisLog"] if r["key"] == "case:0-0"]) == 2
                 page.locator('[data-action="case-continue"]').click()
@@ -410,7 +415,7 @@ def run():
                 page.locator('[data-dialogue-next]').click()
                 page.locator('[data-dialogue-choice]').nth(0).click()
                 page.locator('[data-dialogue-next]').click()
-                expect(page.locator('[data-dialogue-result]')).to_contain_text("Индивидуальный разбор пока не подключён")
+                expect(page.locator('[data-dialogue-result]')).to_contain_text("Разбор относится к выбранным готовым ответам.")
                 assert page.locator('[data-dialogue-task]').count() == 0
                 nav("Мой портрет")
                 expect(report).to_contain_text("Мне трудно объяснить своё решение")
