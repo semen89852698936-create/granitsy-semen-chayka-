@@ -161,7 +161,10 @@ class FeedbackTests(unittest.TestCase):
         self.assertEqual(catalog["map:0"]["question"], "Что повторяется в разных ситуациях?")
         self.assertEqual(catalog["guide:0:0"]["question"], "Что больше всего мешает изменить ситуацию?")
         self.assertIn("guide-field:2:5", catalog)
-        self.assertIn("map-field:7", catalog)
+        self.assertEqual({key for key in catalog if key.startswith("map-field:")},
+                         {f"map-field:{i}" for i in (0, 1, 2, 3, 4, 6, 7)})
+        self.assertEqual(catalog["map-field:6"]["question"], "Рабочая гипотеза")
+        self.assertEqual(catalog["map-field:7"]["question"], "Следующий шаг")
         self.assertEqual(self.call("POST", "/requests", {**self.data, "source":"journal:0"}).status_code, 400)
         for path in ("/v2/author", "/v2/feedback", "/v2/feedback-assets/feedback.js"):
             r = self.client.get(path, base_url=URL)
