@@ -24,7 +24,7 @@ def run():
         with sync_playwright() as p:
             browser = p.chromium.launch()
             for width, height in [(1440, 900), (390, 844)]:
-                context = browser.new_context(viewport={"width": width, "height": height})
+                context = browser.new_context(viewport={"width": width, "height": height}, reduced_motion="no-preference")
                 # No external network or real provider calls.
                 context.route("**/*", lambda route: route.continue_() if route.request.url.startswith(url.rsplit("/v2", 1)[0]) else route.abort())
                 page = context.new_page()
@@ -38,7 +38,12 @@ def run():
                 footer_notice = page.locator("#app .notice").filter(has_text="Самостоятельный курс: изучай главы, разбирай жизненные ситуации и практикуйся в жизни.")
                 expect(footer_notice.locator(".course-intro-chars")).to_have_count(0)
                 letters = notice.locator(".course-intro-chars > span")
-                expect(letters).to_have_count(len(intro_text))
+                try:
+                    expect(notice).to_be_visible()
+                    expect(letters).to_have_count(len(intro_text))
+                except AssertionError as error:
+                    diagnostics = page.evaluate("""() => ({intro: document.getElementById('course-hero-intro')?.outerHTML, reducedMotion: matchMedia('(prefers-reduced-motion: reduce)').matches, intersectionObserver: typeof IntersectionObserver, appLength: document.getElementById('app')?.innerHTML.length})""")
+                    raise AssertionError(f"Intro animation failed at {width}x{height}; browser errors: {errors}; diagnostics: {diagnostics}") from error
                 assert "".join(letters.all_text_contents()) == intro_text
                 expect(notice.locator(".course-intro-sr")).to_have_text(intro_text)
                 expect(notice.locator(".course-intro-chars")).to_have_attribute("aria-hidden", "true")
