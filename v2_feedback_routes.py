@@ -319,7 +319,13 @@ def source_catalog():
     map_fields = decoder.raw_decode(html.split("const mapFields=", 1)[1])[0]
     for i, q in enumerate(map_questions):
         result[f"map:{i}"] = {"title": "Карта сценария", "question": q["q"]}
-    for i, f in enumerate(map_fields):
+    # Use stable field IDs shared with the UI; deleting a field must not shift later sources.
+    map_field_ids = decoder.raw_decode(html.split("const mapFieldIds=", 1)[1])[0]
+    if (len(map_field_ids) != len(map_fields) or
+            any(type(i) is not int or i < 0 for i in map_field_ids) or
+            len(set(map_field_ids)) != len(map_field_ids)):
+        raise ValueError("Map source mapping")
+    for i, f in zip(map_field_ids, map_fields):
         result[f"map-field:{i}"] = {"title": "Карта сценария", "question": f[0], "context": f[1]}
     client = (ROOT / "client.js").read_text(encoding="utf-8")
     guide_reviews = decoder.raw_decode(client.split("const guideReviews=", 1)[1])[0]
