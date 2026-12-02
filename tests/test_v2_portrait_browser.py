@@ -33,8 +33,10 @@ def run():
                 page.goto(url)
                 nav = lambda name: page.locator(".nav").get_by_role("button", name=name, exact=False).click()
                 # First visible opening: reveal letters once per browser, preserve the complete text.
-                notice = page.locator("#course-intro-notice")
-                intro_text = "Самостоятельный курс: изучай главы, разбирай жизненные ситуации и практикуйся в жизни."
+                notice = page.locator("#course-hero-intro")
+                intro_text = "Личные границы не для того, чтобы отгородиться от людей. Они помогают быть рядом, не теряя себя. Здесь можно учиться слышать свои желания, принимать чужие и разговаривать без необходимости побеждать."
+                footer_notice = page.locator("#app .notice").filter(has_text="Самостоятельный курс: изучай главы, разбирай жизненные ситуации и практикуйся в жизни.")
+                expect(footer_notice.locator(".course-intro-chars")).to_have_count(0)
                 letters = notice.locator(".course-intro-chars > span")
                 expect(letters).to_have_count(len(intro_text))
                 assert "".join(letters.all_text_contents()) == intro_text
@@ -44,12 +46,14 @@ def run():
                 expect(notice.locator(".course-intro-chars")).to_have_class("course-intro-chars typing")
                 assert letters.first.evaluate("(e) => parseFloat(getComputedStyle(e).animationDelay)") == 0
                 assert letters.last.evaluate("(e) => parseFloat(getComputedStyle(e).animationDelay)") > 2
-                expect(letters.last).to_have_css("opacity", "1", timeout=6000)
-                assert page.evaluate("localStorage.getItem('granitsy-v2-course-intro-seen')") == "1"
+                expect(letters.last).to_have_css("opacity", "1", timeout=10000)
+                expect(notice.locator(".course-intro-chars")).to_have_class("course-intro-chars typing finished", timeout=10000)
+                assert letters.evaluate_all("(els) => els.every(e => getComputedStyle(e).opacity === '1')")
+                assert page.evaluate("localStorage.getItem('granitsy-v2-hero-intro-seen')") == "1"
                 page.reload()
                 expect(notice).to_have_text(intro_text)
                 expect(notice.locator(".course-intro-chars")).to_have_count(0)
-                page.evaluate("localStorage.removeItem('granitsy-v2-course-intro-seen')")
+                page.evaluate("localStorage.removeItem('granitsy-v2-hero-intro-seen')")
                 page.emulate_media(reduced_motion="reduce")
                 page.reload()
                 expect(notice).to_have_text(intro_text)
@@ -57,7 +61,9 @@ def run():
                 page.emulate_media(reduced_motion="no-preference")
                 page.reload()
                 notice.scroll_into_view_if_needed()
-                expect(letters.last).to_have_css("opacity", "1", timeout=6000)
+                expect(letters.last).to_have_css("opacity", "1", timeout=10000)
+                expect(notice.locator(".course-intro-chars")).to_have_class("course-intro-chars typing finished", timeout=10000)
+                assert letters.evaluate_all("(els) => els.every(e => getComputedStyle(e).opacity === '1')")
                 page.reload()
                 # The author removed the 30-day checklist; the course and portrait remain.
                 expect(page.locator('.nav [data-v="days"]')).to_have_count(0)
