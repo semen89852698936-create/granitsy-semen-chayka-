@@ -71,8 +71,8 @@
     const opts=s.followUp?s.followUp.choices.map(o=>o.label):s.safety?safeFollowChoices:specific?followChoices[idx]:generalFollowChoices;
     const first=s.options[selected],own=currentOwn(key).trim(),answer=first?first.text:own;
     const second=currentOwn(followKey).trim(),n=opts.indexOf(second);
-    const review=n<0?["Свой ответ сохранится без автоматического толкования. Индивидуальный разбор пока не подключён.",s.safety?"В этой учебной истории учитывай угрозы и доступ к независимой помощи; не проверяй опасность конфронтацией.":"При самостоятельной проверке сопоставь ответ с обстоятельствами истории, потребностью героя и правом выбора обеих сторон."]:s.followUp?[s.followUp.choices[n].comment,s.followUp.choices[n].next]:s.safety?safeReviews[n]:specific?[specificComments[idx][n],opts[n]+"."]:generalReviews[n];
-    const comments=[first?first.feedback:"Индивидуальный разбор собственной реакции пока не подключён.",review[0]],steps=[review[1]];
+    const review=n<0?["Разбор доступен для готовых вариантов ответа.",s.safety?"В этой учебной истории учитывай угрозы и доступ к независимой помощи; не проверяй опасность конфронтацией.":"При самостоятельной проверке сопоставь ответ с обстоятельствами истории, потребностью героя и правом выбора обеих сторон."]:s.followUp?[s.followUp.choices[n].comment,s.followUp.choices[n].next]:s.safety?safeReviews[n]:specific?[specificComments[idx][n],opts[n]+"."]:generalReviews[n];
+    const comments=[first?first.feedback:"Разбор доступен для готовых вариантов ответа.",review[0]],steps=[review[1]];
     const answers=[{label:"Моя реакция",value:answer},{label:prompt,value:second}];
     const signature=JSON.stringify([answers,comments,steps]);
     const archived=(state.analysisLog||[]).find(r=>r.key===key);
@@ -80,10 +80,10 @@
   }
   function caseResult(d){
     if(!d.second)return '<p class="muted" role="status">Ответь на вопрос, чтобы завершить ситуацию.</p>';
-    return '<div class="feedback"><h3>Разбор следующего шага</h3><p>'+esc(d.comments[1])+'</p><h3>Рекомендация</h3><p>'+esc(d.steps[0])+'</p></div><div class="actions">'+(d.finished?'<span role="status">✓ Результат сохранён</span>'+button("Продолжить обучение","case-continue"):button("Сохранить результат","case-save"))+'</div>';
+    return '<div class="feedback"><h3>Разбор следующего шага</h3><p>'+esc(d.comments[1])+'</p><h3>Рекомендация</h3><p>'+esc(d.steps[0])+'</p></div><div class="actions">'+(d.finished?''+button("Продолжить обучение","case-continue"):button("Сохранить результат","case-save"))+'</div>';
   }
   function casePanel(d){
-    return '<div class="card section" data-case-follow '+(!d.answer?'hidden':'')+'><div data-own-case-feedback '+(selected>=0?'hidden':'')+' class="feedback"><strong>Твоя реакция</strong><p>Индивидуальный разбор собственного ответа пока не подключён.</p></div><div class="eyebrow">Следующий шаг</div><h3>'+esc(d.prompt)+'</h3>'+writtenChoices("follow-answer",d.opts)+'<label class="field" for="follow-answer">Мой ответ или свой вариант</label><textarea id="follow-answer" data-own-key="'+esc(d.followKey)+'" maxlength="2000">'+esc(d.second)+'</textarea><div data-case-result aria-live="polite">'+caseResult(d)+'</div></div>';
+    return '<div class="card section" data-case-follow '+(!d.answer?'hidden':'')+'><div data-own-case-feedback '+(selected>=0?'hidden':'')+' class="feedback"><strong>Твоя реакция</strong><p>Разбор доступен для готовых вариантов ответа.</p></div><div class="eyebrow">Следующий шаг</div><h3>'+esc(d.prompt)+'</h3>'+writtenChoices("follow-answer",d.opts)+'<label class="field" for="follow-answer">Мой ответ или свой вариант</label><textarea id="follow-answer" data-own-key="'+esc(d.followKey)+'" maxlength="2000">'+esc(d.second)+'</textarea><div data-case-result aria-live="polite">'+caseResult(d)+'</div></div>';
   }
   exercise=function(){return oldExercise()+casePanel(caseData())};
   document.addEventListener("input",e=>{
@@ -124,14 +124,14 @@
       '<div class="actions">'+button("Получить разбор и рекомендации","guide-review")+button("Очистить ответы","guide-clear","","secondary")+'</div><div id="guide-result" aria-live="polite">'+(d.finished?guideSummary(g,d.finished.answers,d.finished.choices):'')+'</div></div></div>';
   };
   function clearGuide(){dropDraft(guideKey());guideReviews[mode].forEach((q,i)=>dropDraft('own:'+guideKey()+':'+i));document.querySelectorAll("#guide-work textarea").forEach(t=>t.value="");document.querySelectorAll('#guide-work input[type="radio"]').forEach(t=>t.checked=false);const r=document.getElementById("guide-result");if(r)r.innerHTML="";}
-  document.addEventListener("input",e=>{if(view!=="mode")return;const key=e.target.dataset?.ownKey;if(key?.startsWith(guideKey()+':')&&e.target.value.trim()){const i=Number(key.split(':')[2]);setDraft(guideKey(),{['q'+i]:-1,finished:null});document.querySelectorAll('input[name="guide-q'+i+'"]').forEach(x=>x.checked=false);document.getElementById('guide-result').innerHTML='<p class="muted">Свой ответ сохранён локально. Индивидуальный разбор пока не подключён.</p>';return}const m=e.target.id?.match(/^guide-(\d+)$/);if(m){setDraft(guideKey(),{['f'+m[1]]:e.target.value,finished:null});document.getElementById("guide-result").innerHTML=""}});
+  document.addEventListener("input",e=>{if(view!=="mode")return;const key=e.target.dataset?.ownKey;if(key?.startsWith(guideKey()+':')&&e.target.value.trim()){const i=Number(key.split(':')[2]);setDraft(guideKey(),{['q'+i]:-1,finished:null});document.querySelectorAll('input[name="guide-q'+i+'"]').forEach(x=>x.checked=false);document.getElementById('guide-result').innerHTML='<p class="muted">Разбор доступен для готовых вариантов ответа.</p>';return}const m=e.target.id?.match(/^guide-(\d+)$/);if(m){setDraft(guideKey(),{['f'+m[1]]:e.target.value,finished:null});document.getElementById("guide-result").innerHTML=""}});
   document.addEventListener("click",e=>{
     const b=e.target.closest("[data-action]");if(!b||view!=="mode")return;
     if(b.dataset.action==="guide-clear"&&confirm("Очистить текущие ответы? Сохранённые разборы останутся в дневнике."))clearGuide();
     if(b.dataset.action==="guide-review"){
       const g=guides[mode]||guides[0],panel=document.getElementById("guide-result");
       const answers=g.fields.map((f,i)=>({label:f[0],value:document.getElementById("guide-"+i).value.trim()}));
-      const r=guideReviews[mode],choices=r.map((q,i)=>{const x=document.querySelector('input[name="guide-q'+i+'"]:checked');return x?q.o[Number(x.value)]:currentOwn(guideKey()+':'+i).trim()?[currentOwn(guideKey()+':'+i),'Свой ответ сохранён без автоматической интерпретации.','Индивидуальный разбор пока не подключён.',-1]:null});
+      const r=guideReviews[mode],choices=r.map((q,i)=>{const x=document.querySelector('input[name="guide-q'+i+'"]:checked');return x?q.o[Number(x.value)]:currentOwn(guideKey()+':'+i).trim()?[currentOwn(guideKey()+':'+i),'Разбор доступен для готовых вариантов ответа.','Сопоставь свой ответ с обстоятельствами, желаниями и доступными действиями.',-1]:null});
       if(answers.some(a=>!a.value)||choices.some(x=>!x)){panel.innerHTML='<p class="muted">Ответь на все письменные вопросы и выбери два уточнения. Если пока нет ответа, напиши «Не знаю».</p>';return}
       const limited=choices.filter(x=>x[3]===null),steps=limited.length?limited:choices;
       recordAnalysis(guideKey(),g.title,[...answers,...r.map((q,i)=>({label:q.q,value:choices[i][0]}))],choices.map(x=>x[1]),steps.map(x=>x[2]));
