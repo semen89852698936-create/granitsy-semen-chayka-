@@ -94,6 +94,11 @@ def run():
                 expect(summary).to_contain_text("Твой разбор")
                 expect(summary).to_contain_text("Учебный ответ для проверки")
                 expect(summary).to_contain_text("Рекомендации")
+                expect(summary.locator(".card .note")).to_have_count(2)
+                for recommendation in summary.locator(".card .note").all():
+                    expect(recommendation).to_contain_text("1.")
+                    expect(recommendation).to_contain_text("2.")
+                    expect(recommendation).to_contain_text("Как оценить результат:")
                 expect(summary).not_to_contain_text("Письменные ответы сохранены")
                 expect(summary).not_to_contain_text("автоматическим толкованием текста")
                 nav("Главная")
@@ -190,6 +195,20 @@ def run():
                 assert report.locator("[data-portrait-task]").count() == 0
                 assert page.locator("#map-unsafe").count() == 0
                 expect(page.locator("#map-work")).to_be_visible()
+                for field in page.locator('#map-work textarea[id^="map-"]').all():
+                    field.fill("Учебное наблюдение")
+                page.locator('input[name="map-q1"][value="0"]').check()
+                page.locator('[data-action="map-review"]').click()
+                map_result = page.locator("#map-result")
+                expect(map_result.locator(".card .note")).to_have_count(1)
+                expect(map_result).to_contain_text("Как оценить результат:")
+                assert map_result.locator('[data-action="chapter-tasks"]').count() == 0
+                page.locator('input[name="map-q0"][value="0"]').check()
+                page.locator('[data-action="map-review"]').click()
+                expect(map_result.locator(".card .note")).to_have_count(2)
+                for recommendation in map_result.locator(".card .note").all():
+                    expect(recommendation).to_contain_text("Как оценить результат:")
+                expect(map_result).not_to_contain_text("Письменные наблюдения сохранены")
                 # 7. Fully filled profile; exercise options limited and all details fit.
                 fresh()
                 for i in range(30):
