@@ -57,7 +57,7 @@ run("state.drafts={};");
 assert.equal(run("(()=>{for(let i=0;i<12;i++)for(let a=0;a<5;a++)for(let b=0;b<5;b++)for(let c=0;c<5;c++){setDraft(dialogueKey(i),{answers:[{choice:a},{choice:b},{choice:c}],stop:false});const r=dialogueSynthesis(i);if(!r||!r.comment||!r.next||r.answers.length!==3||r.safety&&r.task||r.task&&!chapters[i].tasks.some(t=>t.id===r.task))return false}return true})()"),true);
 console.log('All 1500 standard answer combinations across 12 dialogues: complete synthesis, custom answers, history, safety, step invalidation and task routing checked.');
 run("state.survey={};state.reflections={};state.reflectionAnswers={};state.drafts={};state.cases={};state.analysisLog=[]");
-assert.match(run("portraitReport()"),/Портрет пока формируется/);
+assert.match(run("portraitReport()"),/По мере прохождения курса здесь будет формироваться твой психологический портрет/);
 assert.equal(run("portraitConnections(portraitEvidence()).length"),0);
 run("state.survey={6:4,8:4,9:4,2:4};setDraft('reflection:0',{choices:[1,2]});setDraft('reflection:2',{choices:[0,1]})");
 assert.match(run("portraitReport()"),/Согласие ради сохранения близости/);
@@ -68,7 +68,7 @@ assert.equal(run("portraitEvidence()[0].signals.find(x=>x.key==='survey:2').kind
 run("state.survey={};state.drafts={};state.reflectionAnswers={};state.cases={'10-0':0};setDraft('task:10-0',{choice:1,note:'Учебный пример'})");
 assert.equal(run("portraitSafety()"),false);
 assert.equal(run("portraitConnections(portraitEvidence()).length"),0);
-assert.match(run("portraitReport()"),/Это учебные решения/);
+assert.match(run("portraitReport()"),/Выбор в вымышленных ситуациях/);
 assert.match(run("portraitReport()"),/Учебный пример/);
 run("setDraft('reflection:10',{choices:[2,2]})");
 assert.equal(run("portraitSafety()"),false);
@@ -124,7 +124,7 @@ assert.equal(run("chapters.every((c,i)=>c.cases.every(x=>x.options.length===5)&&
 assert.equal(run("chapters.every((c,i)=>c.tasks.every(t=>taskResult(t).includes('data-own-key=\"task:'+t.id+'\"'))&&c.selfReview.every((q,j)=>reflectionForm(c,i).includes('data-own-key=\"review:'+i+':'+j+'\"')))"),true);
 assert.equal(run("chapters.every((c,i)=>c.cases.every((x,j)=>{chapter=i;caseId=j;selected=4;const html=exercise();return html.includes(esc(x.options[4].feedback))&&html.includes('data-own-key=\"case:'+i+'-'+j+'\"')}))"),true);
 run("state.survey={};state.drafts={};state.reflections={};state.reflectionAnswers={};state.cases={};state.analysisLog=[];setDraft('own:review:0:0',{text:'<script>Свой ответ</script>',active:true});setDraft('reflection:0',{choices:[-1,0]});state.reflectionAnswers[0]=[-1,0]");
-assert.match(run("reflectionConclusion(0,[-1,0])"),/Свой ответ сохранён/);
+assert.match(run("reflectionConclusion(0,[-1,0])"),/Разбор доступен для готовых вариантов ответа/);
 assert.equal(run("reflectionSelection(0)[0]"),-1);
 assert.equal(run("portraitEvidence()[0].signals.filter(x=>x.key==='review:0:0').length"),0);
 assert.match(run("portraitReport()"),/&lt;script&gt;Свой ответ&lt;\/script&gt;/);
