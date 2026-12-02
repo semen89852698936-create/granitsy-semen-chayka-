@@ -240,7 +240,11 @@ def run():
                 expect(page.locator("#map-focus")).to_have_count(0)
                 expect(page.locator('[data-action="map-clear"]')).to_have_count(0)
                 page.locator('[data-action="map-review"]').click()
-                expect(page.locator("#map-result")).to_be_empty()
+                expect(page.locator("#map-result")).to_contain_text("Чтобы получить разбор, ответь на оставшиеся вопросы:")
+                expect(page.locator("#map-result")).to_contain_text("1. Ситуация и повторение")
+                expect(page.locator("#map-result")).to_contain_text("7. Следующий шаг")
+                expect(page.locator("#map-result")).not_to_contain_text("Что повторяется в разных ситуациях?")
+                assert not stored()["drafts"]["map"].get("finished")
                 expect(page.locator('label[for="map-6"]')).to_have_text("6. Рабочая гипотеза")
                 expect(page.locator('label[for="map-7"]')).to_have_text("7. Следующий шаг")
                 expect(page.locator("#map-5")).to_have_count(0)
@@ -266,6 +270,16 @@ def run():
                 assert len(stored()["drafts"]["map"]["finished"]["choices"]) == 1
                 assert "focus" not in stored()["drafts"]["map"]["finished"]
                 assert all(x["label"] != "Выбранная тема" for x in stored()["analysisLog"][0]["answers"])
+                fresh()
+                for field in page.locator('#map-work textarea[id^="map-"]').all():
+                    field.fill("Учебное наблюдение")
+                page.locator('[data-action="map-review"]').click()
+                expect(page.locator("#map-result")).to_contain_text("Что повторяется в разных ситуациях?")
+                expect(page.locator("#map-result")).not_to_contain_text("1. Ситуация и повторение")
+                page.locator('input[name="map-q0"][value="0"]').check()
+                page.locator('[data-action="map-review"]').click()
+                expect(page.locator("#map-result")).to_contain_text("Твоя рабочая карта и разбор")
+                expect(page.locator("#map-result")).not_to_contain_text("Чтобы получить разбор")
                 # 7. Fully filled profile; exercise options limited and all details fit.
                 fresh()
                 for i in range(30):
