@@ -1,4 +1,5 @@
 import unittest
+from urllib.error import HTTPError
 import os
 from unittest.mock import patch
 from flask import Flask
@@ -18,7 +19,7 @@ class DeepSeekReviewTest(unittest.TestCase):
         p = review.payload("Вымышленный пример", "folder")
         self.assertEqual(p["model"], "gpt://folder/deepseek-v4.1-flash")
         self.assertEqual(p["temperature"], 0.3)
-        self.assertEqual(p["max_completion_tokens"], 8192)
+        self.assertEqual(p["max_tokens"], 8192)
         self.assertEqual(p["messages"][0]["content"], review.PROMPT.read_text(encoding="utf-8"))
         self.assertNotIn("reasoning_effort", p)
 
@@ -69,6 +70,14 @@ class DeepSeekReviewTest(unittest.TestCase):
             self.assertEqual(r.headers["Location"],"/v2/owner-review")
             self.assertIn("Secure",r.headers["Set-Cookie"])
             self.assertIn("HttpOnly",r.headers["Set-Cookie"])
+
+    def test_upstream_http_diagnostic(self):
+        with patch.object(review, "enabled", return_value=True), patch.object(review.owner, "authorized", return_value=True), patch.object(review.owner, "reserve", return_value=(True,17)), patch.object(review, "generate", side_effect=HTTPError("https://example.invalid", 403, "PRIVATE", {}, None)):
+            r = self.client.post("/api/v2/owner-review", json={"message":"test","synthetic_consent":True}, headers=self.headers)
+            self.assertEqual(r.status_code,502)
+            self.assertIn("403",r.json["error"])
+            self.assertNotIn("PRIVATE",r.json["error"])
+            self.assertEqual(r.json["remaining"],17)
 
     def test_truncated_response(self):
         with self.assertRaises(ValueError):
