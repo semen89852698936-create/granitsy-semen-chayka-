@@ -66,12 +66,14 @@ def reserve():
         db.commit()
         return True, LIMIT-used-1
 
-def login():
+def login(expected_origin=None):
     if not enabled():
         return Response("Недоступно", status=404)
     if request.method == "POST":
         origin = request.headers.get("Origin", "")
-        if (not origin or urlsplit(origin).netloc != request.host
+        origin_ok = (origin == expected_origin if expected_origin is not None
+                     else bool(origin and urlsplit(origin).netloc == request.host))
+        if (not origin_ok
             or request.headers.get("Sec-Fetch-Site", "same-origin") not in ("same-origin", "none")):
             return Response("Недопустимый источник запроса.", status=403)
         supplied = request.form.get("secret", "")
