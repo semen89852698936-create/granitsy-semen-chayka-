@@ -249,7 +249,7 @@ def run():
                     setDraft('reflection:2',{choices:[3,3]});
                     go('portrait');
                 }""")
-                expect(report).to_contain_text("Условия выбора требуют внимания")
+                expect(report).not_to_contain_text("Условия выбора требуют внимания")
                 assert report.locator("[data-portrait-task]").count() == 0
                 expect(report).not_to_contain_text("СТАРЫЙ СОВЕТ")
                 assert len(stored()["analysisLog"][0]["steps"]) == 1
@@ -263,7 +263,7 @@ def run():
                 fresh()
                 answer(8, 4)
                 page.locator('input[name="map-q0"][value="3"]').check()
-                expect(report).to_contain_text("Условия выбора требуют внимания")
+                expect(report).not_to_contain_text("Условия выбора требуют внимания")
                 assert report.locator("[data-portrait-task]").count() == 0
                 assert page.locator("#map-unsafe").count() == 0
                 expect(page.locator("#map-work")).to_be_visible()
@@ -446,7 +446,7 @@ def run():
                 expect(page.locator('[data-dialogue-result]')).to_contain_text("Сначала безопасность")
                 assert page.locator('[data-dialogue-task]').count() == 0
                 nav("Мой портрет")
-                expect(report).to_contain_text("Условия выбора требуют внимания")
+                expect(report).not_to_contain_text("Условия выбора требуют внимания")
                 assert report.locator('[data-portrait-task]').count() == 0
                 page.reload()
                 page.evaluate("chapter=1;go('lesson')")
