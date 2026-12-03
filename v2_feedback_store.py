@@ -263,7 +263,7 @@ class Store:
                         raise ValueError("Recipient mismatch")
                     text = self.decrypt(entry.reply)
                     sender(recipient, "Индивидуальный разбор курса",
-                           text + "\\n\\nРазбор проверен автором курса Семёном Чайкой.")
+                           text + "\n\nРазбор проверен автором курса Семёном Чайкой.")
                 except Exception:
                     mail.state = "failed"
                     failed += 1
