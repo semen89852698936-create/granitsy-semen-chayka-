@@ -22,6 +22,7 @@ from course_quality import finalize
 import paid_access as paid
 from paid_routes import bp as paid_bp
 from v2_trainer import bp as v2_bp
+from v2_deepseek_review import bp as deepseek_review_bp
 from v2_feedback_routes import bp as feedback_bp, ui as feedback_ui
 from v2_consultation_mail import bp as consultation_mail_bp
 
@@ -33,6 +34,7 @@ app = Flask(__name__, static_folder=None)
 app.config['MAX_CONTENT_LENGTH'] = max(course.MAX_BODY, 25000)
 app.register_blueprint(paid_bp)
 app.register_blueprint(v2_bp)
+app.register_blueprint(deepseek_review_bp)
 app.register_blueprint(feedback_bp)
 app.register_blueprint(feedback_ui)
 app.register_blueprint(consultation_mail_bp)
