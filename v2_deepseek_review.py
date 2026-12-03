@@ -14,6 +14,11 @@ MODEL = "deepseek-v4.1-flash"
 ENDPOINT = "https://ai.api.cloud.yandex.net/v1/chat/completions"
 PROMPT = HERE / "GRANITSY_AI_INSTRUCTION_V4.md"
 PAGE = HERE / "v2" / "owner-review.html"
+# Explicit external HTTPS origin; do not trust arbitrary forwarded Host headers.
+DEFAULT_ORIGIN = "https://semen89852698936-create-granitsy-semen-chayka-f695.twc1.net"
+
+def public_origin():
+    return os.getenv("V2_DEEPSEEK_TEST_ORIGIN", DEFAULT_ORIGIN).strip().rstrip("/")
 
 def enabled():
     return (os.getenv("V2_DEEPSEEK_TEST_ENABLED") == "1"
@@ -71,7 +76,7 @@ def headers(res):
     res.headers["Cache-Control"] = "no-store"
     res.headers["X-Robots-Tag"] = "noindex, nofollow"
     res.headers["X-Content-Type-Options"] = "nosniff"
-    res.headers["Referrer-Policy"] = "no-referrer"
+    res.headers["Referrer-Policy"] = "same-origin"
     res.headers["Content-Security-Policy"] = "default-src 'none'; script-src 'self'; style-src 'unsafe-inline'; connect-src 'self'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'"
     return res
 
@@ -80,7 +85,7 @@ def page():
     if not enabled():
         return Response("Недоступно", status=404)
     if not owner.authorized():
-        res = owner.login()
+        res = owner.login(expected_origin=public_origin())
         if res.status_code in (302, 303):
             res.headers["Location"] = "/v2/owner-review"
         return res
@@ -106,8 +111,7 @@ def review():
     if not enabled() or not owner.authorized():
         return response({"error": "Недоступно"}, 404)
     origin = request.headers.get("Origin", "")
-    if (not origin or urlsplit(origin).scheme != "https"
-            or urlsplit(origin).netloc != request.host
+    if (origin != public_origin() or urlsplit(origin).scheme != "https"
             or request.headers.get("Sec-Fetch-Site", "same-origin") not in ("same-origin", "none")):
         return response({"error": "Недопустимый источник запроса."}, 403)
     body = request.get_json(silent=True) if request.is_json else None
