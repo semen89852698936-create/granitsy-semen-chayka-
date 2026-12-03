@@ -141,7 +141,21 @@ def run():
                     nav("Главная")
                 # Rehearsal now opens the conversation simulator, not the old questionnaire.
                 page.locator('#learning-cycle [data-action="mode"][data-i="1"]').click()
-                expect(page.locator('[data-action="sim-open"]')).to_have_count(3)
+                # Validate the current authored scenario collection, including all chapter one stories.
+                expected_sim_ids = {f"0-{i}" for i in range(10)} | {"1-1", "5-1"}
+                cards = page.locator('[data-action="sim-open"]')
+                expect(cards).to_have_count(len(expected_sim_ids))
+                assert set(cards.evaluate_all("(els) => els.map(e => e.dataset.sim)")) == expected_sim_ids
+                for scenario_id in sorted(expected_sim_ids - {"0-0", "1-1", "5-1"}):
+                    page.locator(f'[data-action="sim-open"][data-sim="{scenario_id}"]').click()
+                    for round_index in range(3):
+                        expect(page.locator(f'[data-sim-round="{round_index}"]')).to_be_visible()
+                        expect(page.locator('[data-action="sim-choice"]')).to_have_count(5)
+                        page.locator('[data-action="sim-choice"]').nth(round_index).click()
+                        expect(page.locator("[data-sim-history] .dialogue")).to_have_count(round_index + 1)
+                    expect(page.locator("[data-sim-result]")).to_contain_text("Разбор всей беседы")
+                    assert page.evaluate("(id) => state.analysisLog.filter(x => x.key === 'simulator:' + id).length", scenario_id) == 1
+                    nav("Тренажёр")
                 assert page.locator("#guide-work").count() == 0
                 page.locator('[data-action="sim-open"][data-sim="0-0"]').click()
                 expect(page.locator("[data-sim-history]")).to_contain_text("Я уже забронировала отпуск")
