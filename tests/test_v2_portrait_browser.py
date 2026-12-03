@@ -134,30 +134,41 @@ def run():
                     if chapter_index == 10:
                         assert bridge.locator('[data-action="mode"]').count() == 0
                     nav("Главная")
+                # Rehearsal now opens the conversation simulator, not the old questionnaire.
                 page.locator('#learning-cycle [data-action="mode"][data-i="1"]').click()
-                expect(page.locator("[data-dialogue-method]")).to_be_visible()
-                expect(page.locator("#guide-work")).to_be_visible()
-                # Guide summary keeps answers and recommendations without the removed notice.
-                for field in page.locator('#guide-work textarea[id^="guide-"]').all():
-                    field.fill("Учебный ответ для проверки")
-                for group in page.locator("#guide-work fieldset").all():
-                    group.locator('input[type="radio"]').first.check()
-                page.locator('[data-action="guide-review"]').click()
-                summary = page.locator("#guide-result")
-                expect(summary).to_contain_text("Твой разбор")
-                expect(summary).to_contain_text("Учебный ответ для проверки")
-                expect(summary).to_contain_text("Рекомендации")
-                expect(summary.locator(".card .note")).to_have_count(2)
-                for recommendation in summary.locator(".card .note").all():
-                    expect(recommendation).to_contain_text("1.")
-                    expect(recommendation).to_contain_text("2.")
-                    expect(recommendation).to_contain_text("Как оценить результат:")
-                expect(summary).not_to_contain_text("Письменные ответы сохранены")
-                expect(summary).not_to_contain_text("автоматическим толкованием текста")
-                nav("Главная")
-                page.locator('#learning-cycle [data-action="mode"][data-i="1"]').click()
-                expect(summary).to_contain_text("Учебный ответ для проверки")
-                expect(summary).not_to_contain_text("Письменные ответы сохранены")
+                expect(page.locator('[data-action="sim-open"]')).to_have_count(3)
+                assert page.locator("#guide-work").count() == 0
+                page.locator('[data-action="sim-open"][data-sim="0-0"]').click()
+                expect(page.locator("[data-sim-history]")).to_contain_text("Я уже забронировала отпуск")
+                for i, choice in enumerate((2, 0, 1)):
+                    expect(page.locator(f'[data-sim-round="{i}"]')).to_be_visible()
+                    expect(page.locator('[data-action="sim-choice"]')).to_have_count(5)
+                    assert page.locator("[data-sim-result]").count() == 0
+                    page.locator('[data-action="sim-choice"]').nth(choice).click()
+                    expect(page.locator("[data-sim-history] .dialogue")).to_have_count(i + 1)
+                summary = page.locator("[data-sim-result]")
+                expect(summary).to_contain_text("Разбор всей беседы")
+                expect(summary).to_contain_text("стратегия менялась")
+                expect(summary).to_contain_text("Как поступить иначе")
+                assert page.evaluate("state.analysisLog.filter(x=>x.key==='simulator:0-0').length") == 1
+                assert page.evaluate("state.analysisLog.find(x=>x.key==='simulator:0-0').answers.length") == 7
+                page.reload()
+                nav("Тренажёр")
+                page.locator('[data-action="sim-open"][data-sim="0-0"]').click()
+                expect(summary).to_contain_text("Разбор всей беседы")
+                nav("Тренажёр")
+                page.locator('[data-action="sim-open"][data-sim="5-1"]').click()
+                page.locator("#sim-own").fill("Собственная учебная реплика")
+                page.locator('[data-action="sim-own"]').click()
+                expect(page.locator("[data-sim-history]")).to_contain_text("Собственная учебная реплика")
+                page.locator('[data-action="sim-choice"]').first.click()
+                page.locator('[data-action="sim-choice"]').first.click()
+                expect(summary).to_contain_text("не получили смысловой оценки")
+                nav("Тренажёр")
+                page.locator('[data-action="sim-open"][data-sim="1-1"]').click()
+                page.locator('[data-action="sim-choice"]').first.click()
+                expect(page.locator("[data-sim-history]")).to_contain_text("разрешение")
+                assert not errors, errors
                 page.evaluate("localStorage.clear()")
                 page.reload()
                 nav("Мой портрет")
@@ -455,7 +466,7 @@ def run():
                 assert page.locator('[data-written-target^="map-"]').count() == 35
                 assert page.locator('input[name="map-q0"]').count() == 5
                 assert page.locator('input[name="map-q1"]').count() == 0
-                for i in range(3):
+                for i in (0, 2):
                     page.evaluate(f"mode={i};go('mode')")
                     assert page.locator("#guide-unsafe").count() == 0
                     assert page.locator('[data-written-target^="guide-"]').count() == 30
