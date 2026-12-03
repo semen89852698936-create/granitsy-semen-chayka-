@@ -80,7 +80,7 @@ if(document.body.dataset.role==="author"){
     $("safety").textContent=config.safety;
     externalAI=config.external_ai===true;
     reviewMail=config.review_mail===true;
-    $("delivery-note").textContent=reviewMail?"Индивидуальный разбор, проверенный автором курса Семёном Чайкой, будет отправлен на вашу почту. Ориентировочный срок - до двух часов.":"Индивидуальный разбор появится после проверки автором.";
+    $("delivery-note").textContent=reviewMail?"Индивидуальный разбор, проведенный автором курса Семёном Чайкой, будет отправлен на вашу почту. Ориентировочный срок ожидания ответа - до двух часов.":"Индивидуальный разбор появится после проверки автором.";
     $("delivery-note").hidden=false;
     $("ai-consent-row").hidden=!externalAI;$("ai-consent").disabled=!externalAI;
     $("consent-text").textContent+=" Срок хранения на сервере: "+config.retention_days+" дней. "+(reviewMail?" Ответ отправляется на почту вашего аккаунта.":"");
