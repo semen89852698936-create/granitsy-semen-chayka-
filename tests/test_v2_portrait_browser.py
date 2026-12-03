@@ -98,6 +98,11 @@ def run():
                 expect(top).to_be_hidden()
                 page.evaluate("window.scrollTo(0, document.documentElement.scrollHeight)")
                 expect(top).to_be_visible()
+                gold = page.locator(".hero").evaluate("(e) => getComputedStyle(e).backgroundImage")
+                assert "linear-gradient" in gold
+                expect(top).to_have_css("background-image", gold)
+                expect(top).to_have_css("color", "rgb(32, 36, 43)")
+                expect(back).to_have_css("background-image", "none")
                 assert top.evaluate("(e) => {const r=e.getBoundingClientRect();return r.left>=0 && r.right<=innerWidth && r.top>=0 && r.bottom<=innerHeight}")
                 top.click()
                 page.wait_for_function("window.scrollY === 0")
@@ -120,6 +125,10 @@ def run():
                     page.locator(f'.nav [data-v="{section}"]').click()
                     expect(back).to_be_visible()
                     expect(back).to_be_enabled()
+                    if section == "journal":
+                        save = page.get_by_role("button", name="Сохранить запись", exact=True)
+                        expect(save).to_have_css("background-image", gold)
+                        expect(save).to_have_css("color", "rgb(32, 36, 43)")
                     back.click()
                     assert page.evaluate("view === 'home'")
                 expect(back).to_be_disabled()
