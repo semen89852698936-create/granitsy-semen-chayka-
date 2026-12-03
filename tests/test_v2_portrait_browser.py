@@ -31,7 +31,12 @@ def run():
                 errors = []
                 page.on("pageerror", lambda e: errors.append(str(e)))
                 page.goto(url)
-                nav = lambda name: page.locator(".nav").get_by_role("button", name=name, exact=False).click()
+                def nav(name):
+                    page.locator(".nav").get_by_role("button", name=name, exact=False).click()
+                    if name == "Мой портрет":
+                        legacy = page.locator("#legacy-boundaries")
+                        if legacy.count() and legacy.get_attribute("open") is None:
+                            legacy.locator("summary").first.click()
                 # First visible opening and reload: reveal letters once per page load, preserve the complete text.
                 notice = page.locator("#course-hero-intro")
                 intro_text = "Личные границы не для того, чтобы отгородиться от людей. Они помогают быть рядом, не теряя себя. Здесь можно учиться слышать свои желания, принимать чужие и разговаривать без необходимости побеждать."
@@ -188,6 +193,32 @@ def run():
                     return page.evaluate(f"JSON.parse(localStorage.getItem('{KEY}'))")
                 def fit():
                     assert page.evaluate("document.documentElement.scrollWidth <= innerWidth + 2"), "page has horizontal overflow"
+                # IPIP profile uses separate storage, requires 120 responses and reverses the official keys.
+                expect(page.locator("#ipip-form")).to_contain_text("120 утверждений")
+                assert page.locator("#ipip-result").count() == 0
+                page.locator('input[data-ipip="0"][value="4"]').check()
+                expect(page.locator("#ipip-count")).to_have_text("Отвечено: 1 из 120")
+                assert page.evaluate("Object.keys(state.survey).length") == 0
+                page.reload()
+                nav("Мой портрет")
+                expect(page.locator('input[data-ipip="0"][value="4"]')).to_be_checked()
+                # Neutral response produces exactly 50 on all five domains and 30 facets.
+                page.evaluate("""() => {
+                    state['personality-ipip-neo-120-ru-v1']=Object.fromEntries(Array.from({length:120},(_,i)=>[i,2]));
+                    save(); render();
+                }""")
+                expect(page.locator("#ipip-result")).to_be_visible()
+                assert page.locator("#ipip-result > .card h3").filter(has_text="50/100").count() == 5
+                assert page.locator("#ipip-result h4").filter(has_text="50/100").count() == 30
+                expect(page.locator("#ipip-result")).to_contain_text("Личные границы")
+                # First statement is forward keyed. A change of 2 raises N from 48 to 50/96.
+                page.locator('input[data-ipip="0"][value="4"]').check()
+                expect(page.locator("#ipip-result")).to_contain_text("Эмоциональная чувствительность · 52/100")
+                page.evaluate("""() => {
+                    delete state['personality-ipip-neo-120-ru-v1'][119]; save(); render();
+                }""")
+                assert page.locator("#ipip-result").count() == 0
+                fresh()
                 # 1. Empty and sparse answers; no inferred problems or service explanations.
                 expect(report).not_to_contain_text("Свободный текст и записи дневника")
                 expect(report).not_to_contain_text("Портрет развивается вместе с тобой")
