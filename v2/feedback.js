@@ -54,7 +54,7 @@ if(document.body.dataset.role==="author"){
   }));
   load().catch(e=>{if(e.code!==401)status(e.message)});
 }else{
-  let externalAI=false;
+  let externalAI=false, reviewMail=false;
   let transfer=null;try{const raw=sessionStorage.getItem("granitsy-feedback-transfer");sessionStorage.removeItem("granitsy-feedback-transfer");if(raw)transfer=JSON.parse(raw)}catch{}
   async function load(){const r=await api("/requests");items(r.items,open)}
   async function open(id){const r=await api("/requests/"+encodeURIComponent(id));current=id;$("detail").hidden=false;$("submitted").textContent=r.answer||"";$("review").textContent=r.text||r.message||labels[r.status]||r.status;$("signature").textContent=r.signature||"";$("invite").hidden=!(r.consultation_invited&& !$("consult-link").hidden);$("cancel").hidden=r.status==="cancelled";}
@@ -71,7 +71,7 @@ if(document.body.dataset.role==="author"){
     if(signature!==lastPayload){requestId=crypto.randomUUID();lastPayload=signature}
     const result=await api("/requests","POST",{...payload,request_id:requestId});
     $("answer").value="";$("consent").checked=false;$("ai-consent").checked=false;lastPayload=null;requestId=null;
-    status("Ответ отправлен. Разбор появится здесь после авторского одобрения.");await load();await open(result.id);
+    status(reviewMail?"Обращение принято. Разбор будет отправлен на почту после проверки автором.":"Ответ отправлен. Разбор появится здесь после авторского одобрения.");await load();await open(result.id);
   }));
   (async()=>{
     const [config,source]=await Promise.all([api("/status"),api("/sources")]);
@@ -79,8 +79,11 @@ if(document.body.dataset.role==="author"){
     $("consult-link").hidden=!config.consultations;
     $("safety").textContent=config.safety;
     externalAI=config.external_ai===true;
+    reviewMail=config.review_mail===true;
+    $("delivery-note").textContent=reviewMail?"Индивидуальный разбор, проверенный автором курса Семёном Чайкой, будет отправлен на вашу почту. Ориентировочный срок - до двух часов.":"Индивидуальный разбор появится после проверки автором.";
+    $("delivery-note").hidden=false;
     $("ai-consent-row").hidden=!externalAI;$("ai-consent").disabled=!externalAI;
-    $("consent-text").textContent+=" Срок хранения на сервере: "+config.retention_days+" дней. "+(externalAI?"Передача в ИИ только с отдельного согласия.":"Внешнему ИИ текст не передаётся.");
+    $("consent-text").textContent+=" Срок хранения на сервере: "+config.retention_days+" дней. "+(reviewMail?" Ответ отправляется на почту вашего аккаунта.":"");
     if(config.privacy_url){const u=new URL(config.privacy_url);if(u.protocol==="https:"){$("privacy").href=u.href;$("privacy").hidden=false}}
     for(const item of source.items){catalogue.set(item.id,item);const o=document.createElement("option");o.value=item.id;o.textContent=item.title+" · "+item.question;$("source").append(o)}
     const selected=new URLSearchParams(location.search).get("source");

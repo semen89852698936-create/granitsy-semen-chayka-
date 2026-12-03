@@ -14,7 +14,7 @@ from sqlalchemy import (BigInteger, Boolean, Column, LargeBinary, String, Unique
 from sqlalchemy.orm import declarative_base, Session
 from sqlalchemy.exc import IntegrityError
 from cryptography.fernet import Fernet
-from v2_feedback_lifecycle import Review, approve, participant_view, submit
+from v2_feedback_lifecycle import Review, approve, participant_view, submit, MIN_DELAY, TARGET_DELAY
 
 Base = declarative_base()
 
@@ -34,6 +34,15 @@ class Entry(Base):
     approved_at = Column(BigInteger, nullable=True)
     invited = Column(Boolean, nullable=False, default=False)
     cancelled = Column(Boolean, nullable=False, default=False)
+
+
+class ReviewMail(Base):
+    """Persistent delivery record, separately encrypted recipient, no raw email index."""
+    __tablename__ = "individual_review_mail"
+    id = Column(String(48), primary_key=True)
+    due_at = Column(BigInteger, nullable=False, index=True)
+    recipient = Column(LargeBinary, nullable=True)
+    state = Column(String(20), nullable=False, default="queued")
 
 
 class AuthorSession(Base):
@@ -80,9 +89,11 @@ class Store:
         return json.loads(self.cipher.decrypt(value).decode())
 
     def _review(self, row, reveal=False):
+        payload = self.decrypt(row.payload) if row.payload else {}
         return Review(submitted_at=row.submitted_at, approved_at=row.approved_at,
                       approved_text=self.decrypt(row.reply) if reveal and row.reply else None,
-                      cancelled=row.cancelled, consultation_invited=row.invited)
+                      cancelled=row.cancelled, consultation_invited=row.invited,
+                      due_at=payload.get("due_at"))
 
     def _participant(self, row, now):
         result = participant_view(self._review(row, reveal=True), now)
@@ -91,6 +102,7 @@ class Store:
 
     def purge(self, now):
         with Session(self.engine) as db, db.begin():
+            db.execute(delete(ReviewMail).where(ReviewMail.id.in_(select(Entry.id).where(Entry.expires_at <= now))))
             db.execute(delete(Entry).where(Entry.expires_at <= now))
             db.execute(delete(AuthorSession).where(AuthorSession.expires_at <= now))
             db.execute(delete(Bucket).where(Bucket.start <= now - 86400))
@@ -115,7 +127,7 @@ class Store:
                 continue
         raise RuntimeError("Rate control unavailable")
 
-    def create(self, owner, request_id, source, answer, now, retention, policy, consent, *, ai_consent=False):
+    def create(self, owner, request_id, source, answer, now, retention, policy, consent, *, ai_consent=False, email=None):
         submit(now, consent)
         if retention <= 0 or not policy:
             raise ValueError("Invalid policy")
@@ -123,6 +135,8 @@ class Store:
         payload = {"source": source, "answer": answer}
         if ai_consent is True:
             payload["ai_consent"] = True
+        if email is not None and self.owner(email) != owner:
+            raise ValueError("Recipient does not match owner")
         fingerprint = self.digest("payload", json.dumps([policy, payload], ensure_ascii=False, sort_keys=True))
         def existing(db):
             return db.execute(select(Entry).where(Entry.owner == owner, Entry.request_key == key)).scalar_one_or_none()
@@ -135,10 +149,15 @@ class Store:
                     if row.fingerprint != fingerprint:
                         raise Conflict("Request ID reused with different content")
                     return self._participant(row, now), False
+                due_at = now + MIN_DELAY + secrets.randbelow(TARGET_DELAY - MIN_DELAY + 1) if email else None
+                if due_at is not None:
+                    payload["due_at"] = due_at
                 row = Entry(id=secrets.token_urlsafe(24), owner=owner, request_key=key,
                             fingerprint=fingerprint, submitted_at=now, expires_at=now+retention,
                             policy=policy, payload=self.encrypt(payload), invited=False, cancelled=False)
                 db.add(row)
+                if email is not None:
+                    db.add(ReviewMail(id=row.id, due_at=due_at, recipient=self.encrypt(email), state="queued"))
                 db.flush()
                 return self._participant(row, now), True
         except IntegrityError:
@@ -172,6 +191,8 @@ class Store:
             result = db.execute(update(Entry).where(Entry.owner == owner, Entry.id == id,
                 Entry.expires_at > now).values(cancelled=True, payload=None, reply=None,
                                                 approved_at=None, invited=False, fingerprint=None))
+            if result.rowcount == 1:
+                db.execute(delete(ReviewMail).where(ReviewMail.id == id))
             return result.rowcount == 1
 
     def queue(self, now, offset=0):
@@ -210,6 +231,47 @@ class Store:
             if result.rowcount != 1:
                 raise Conflict("Already changed")
             return {"id": id, "approved_at": now}
+
+    def deliver_due(self, now, sender, limit=20):
+        """One claim per review. Ambiguous SMTP failures are never retried automatically."""
+        delivered = failed = 0
+        with Session(self.engine) as db:
+            ids = list(db.execute(select(ReviewMail.id).join(Entry, Entry.id == ReviewMail.id)
+                .where(ReviewMail.state == "queued", ReviewMail.due_at <= now,
+                       Entry.approved_at.is_not(None), Entry.approved_at <= now,
+                       Entry.cancelled.is_(False), Entry.expires_at > now)
+                .order_by(ReviewMail.due_at).limit(limit)).scalars())
+        for id in ids:
+            # Commit claim before any external side effect. A crash leaves "sending"
+            # for manual reconciliation; no automatic duplicate delivery.
+            with Session(self.engine) as db, db.begin():
+                entry = db.get(Entry, id, with_for_update=True)
+                mail = db.get(ReviewMail, id, with_for_update=True)
+                if (entry is None or mail is None or mail.state != "queued"
+                        or mail.due_at > now or entry.cancelled or entry.expires_at <= now
+                        or entry.approved_at is None or entry.approved_at > now):
+                    continue
+                mail.state = "sending"
+            with Session(self.engine) as db, db.begin():
+                entry = db.get(Entry, id, with_for_update=True)
+                mail = db.get(ReviewMail, id, with_for_update=True)
+                if entry is None or mail is None or entry.cancelled or mail.state != "sending":
+                    continue
+                try:
+                    recipient = self.decrypt(mail.recipient)
+                    if self.owner(recipient) != entry.owner:
+                        raise ValueError("Recipient mismatch")
+                    text = self.decrypt(entry.reply)
+                    sender(recipient, "Индивидуальный разбор курса",
+                           text + "\\n\\nРазбор проверен автором курса Семёном Чайкой.")
+                except Exception:
+                    mail.state = "failed"
+                    failed += 1
+                else:
+                    mail.state = "sent"
+                    mail.recipient = None
+                    delivered += 1
+        return {"sent": delivered, "failed": failed}
 
     def author_session(self, now, ttl, version):
         token = secrets.token_urlsafe(40)

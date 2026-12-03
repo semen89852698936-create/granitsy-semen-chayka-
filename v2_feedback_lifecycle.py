@@ -9,8 +9,8 @@ class Status(str, Enum):
     DELAYED = "delayed"
     CANCELLED = "cancelled"
 
-MIN_DELAY = 3 * 3600
-TARGET_DELAY = 5 * 3600
+MIN_DELAY = 30 * 60
+TARGET_DELAY = 2 * 3600
 SIGNATURE = "Отвечает автор курса Семён Чайка"
 
 @dataclass(frozen=True)
@@ -20,6 +20,7 @@ class Review:
     approved_text: str | None = None
     cancelled: bool = False
     consultation_invited: bool = False
+    due_at: int | None = None
 
 def submit(now: int, consent: bool) -> Review:
     if consent is not True:
@@ -47,7 +48,7 @@ def status(review: Review, now: int) -> Status:
     if review.cancelled:
         return Status.CANCELLED
     if review.approved_at is not None:
-        if now >= max(review.submitted_at + MIN_DELAY, review.approved_at):
+        if now >= max(review.due_at if review.due_at is not None else review.submitted_at + MIN_DELAY, review.approved_at):
             return Status.AVAILABLE
         return Status.APPROVED_WAITING
     if now >= review.submitted_at + TARGET_DELAY:

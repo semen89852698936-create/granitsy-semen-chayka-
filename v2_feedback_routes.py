@@ -81,6 +81,14 @@ def store(cfg):
     return _store(*cfg[:3])
 
 
+def review_mail_ready():
+    return (os.getenv("V2_REVIEW_MAIL_ENABLED") == "1"
+            and os.getenv("VERCEL") != "1"
+            and bool(os.getenv("MAIL_FROM", "").strip())
+            and bool(os.getenv("RESEND_API_KEY", "").strip()
+                     or all(os.getenv(k, "").strip() for k in ("SMTP_HOST", "SMTP_USER", "SMTP_PASS"))))
+
+
 def consultation_settings():
     # Legacy calendar prototype retired by the author. Never enable it.
     return None
@@ -160,7 +168,7 @@ def guarded(role):
 @guarded("participant")
 def status(db, cfg, ts, actor):
     return reply({"available": True, "consultations": consultation_mail_ready(), "policy_version": cfg[4], "retention_days": cfg[5]//86400,
-                  "privacy_url": os.getenv("V2_FEEDBACK_PRIVACY_URL", ""), "safety": SAFETY, "external_ai": review_ai.ready()})
+                  "privacy_url": os.getenv("V2_FEEDBACK_PRIVACY_URL", ""), "safety": SAFETY, "external_ai": review_ai.ready(), "review_mail": review_mail_ready()})
 
 
 @bp.post("/requests")
@@ -186,7 +194,10 @@ def create(db, cfg, ts, actor):
         return reply({"error": SAFETY, "urgent": True, "submitted": False}, 422)
     if not db.allow("submit", actor, ts, 20, 86400):
         return reply({"error": "Достигнут дневной лимит отправки."}, 429)
-    result, created = db.create(actor, d["request_id"], d["source"], answer.strip(), ts, cfg[5], cfg[4], True, ai_consent=ai_consent)
+    email = paid.session_email(request.cookies.get(paid.COOKIE_NAME, "")) if review_mail_ready() else None
+    if review_mail_ready() and not email:
+        return reply({"error": "Войди в свой аккаунт."}, 401)
+    result, created = db.create(actor, d["request_id"], d["source"], answer.strip(), ts, cfg[5], cfg[4], True, ai_consent=ai_consent, email=email)
     return reply(result, 201 if created else 200)
 
 
