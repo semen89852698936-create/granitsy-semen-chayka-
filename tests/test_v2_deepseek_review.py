@@ -1,4 +1,5 @@
 import unittest
+import os
 from unittest.mock import patch
 from flask import Flask
 import v2_deepseek_review as review
@@ -9,6 +10,9 @@ class DeepSeekReviewTest(unittest.TestCase):
         app.register_blueprint(review.bp)
         self.client = app.test_client()
         self.headers = {"Origin": "https://localhost"}
+        env = patch.dict(os.environ, {"V2_DEEPSEEK_TEST_ORIGIN": "https://localhost"})
+        env.start()
+        self.addCleanup(env.stop)
 
     def test_payload(self):
         p = review.payload("Вымышленный пример", "folder")
@@ -45,6 +49,26 @@ class DeepSeekReviewTest(unittest.TestCase):
         with patch.object(review, "enabled", return_value=True), patch.object(review.owner, "authorized", return_value=True), patch.object(review.owner, "reserve", return_value=(False,0)), patch.object(review, "generate") as call:
             self.assertEqual(self.client.post("/api/v2/owner-review", json=data, headers=self.headers).status_code,429)
             call.assert_not_called()
+
+    def test_login_through_reverse_proxy(self):
+        env = {"V2_OWNER_TEST_ENABLED":"1","V2_DEEPSEEK_TEST_ENABLED":"1",
+               "PAYWALL_ENABLED":"0","YANDEX_API_KEY":"fake","YANDEX_FOLDER_ID":"fake",
+               "V2_OWNER_TEST_SECRET":"a"*64,"VERCEL":"0"}
+        with patch.dict(os.environ, env):
+            page = self.client.get("/v2/owner-review")
+            self.assertEqual(page.status_code, 200)
+            self.assertEqual(page.headers["Referrer-Policy"], "same-origin")
+            for origin in ("null", "https://evil.example", ""):
+                r = self.client.post("/v2/owner-review", data={"secret":"a"*64},
+                                     headers={"Origin":origin}, base_url="http://internal")
+                self.assertEqual(r.status_code,403)
+            r = self.client.post("/v2/owner-review", data={"secret":"a"*64},
+                                 headers={"Origin":"https://localhost","Sec-Fetch-Site":"same-origin"},
+                                 base_url="http://internal")
+            self.assertEqual(r.status_code,302)
+            self.assertEqual(r.headers["Location"],"/v2/owner-review")
+            self.assertIn("Secure",r.headers["Set-Cookie"])
+            self.assertIn("HttpOnly",r.headers["Set-Cookie"])
 
     def test_truncated_response(self):
         with self.assertRaises(ValueError):
