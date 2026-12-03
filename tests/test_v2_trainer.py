@@ -138,6 +138,15 @@ class V2Test(unittest.TestCase):
         self.assertNotIn('["catalog","☷","Все ситуации"]', js)
         self.assertIn('data-v="catalog"', js)
 
+    def test_about_author_wording(self):
+        html = (v2.ROOT / "index.html").read_text(encoding="utf-8")
+        about = html.split("function about()", 1)[1].split("let courseIntroPlayed", 1)[0]
+        self.assertIn("Курс предназначен для образовательной практики. Он не заменяет прямую помощь психотерапевта и не ставит диагнозы. Разборы строятся по готовым вариантам ответов и личным ответам непосредственно от автора курса.", about)
+        self.assertNotIn("https://www.mheducation.com/highered/mhp/product/crucial-conversations-3e.html", about)
+        self.assertNotIn("https://www.cci.health.wa.gov.au/Resources/Looking-After-Yourself/Assertiveness", about)
+        self.assertNotIn("https://www.med.upenn.edu/dbt/discover-dbt-interpersonal-effectiveness", about)
+        self.assertNotIn("https://www.who.int/publications/i/item/9789240039803", about)
+
     def test_requires_consent(self):
         self.assertEqual(self.call(consent=False).status_code, 400)
     def test_unknown_case(self):
