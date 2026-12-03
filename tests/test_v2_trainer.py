@@ -135,6 +135,8 @@ class V2Test(unittest.TestCase):
         self.assertIn("case-save", js)
         self.assertIn("case-continue", js)
         self.assertIn("catalogueView", js)
+        self.assertNotIn('["catalog","☷","Все ситуации"]', js)
+        self.assertIn('data-v="catalog"', js)
 
     def test_requires_consent(self):
         self.assertEqual(self.call(consent=False).status_code, 400)

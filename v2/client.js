@@ -144,7 +144,6 @@
   });
   // A read-only catalogue for browsing all scenarios independently of the course route.
   const catalogue={query:"",chapter:"all"};
-  navs.splice(navs.findIndex(n=>n[0]==="practice")+1,0,["catalog","☷","Все ситуации"]);
   function catalogueItems(){
     const q=catalogue.query.trim().toLocaleLowerCase("ru");
     const filtered=all.filter(c=>(catalogue.chapter==="all"||String(c.chapter)===catalogue.chapter)&&(!q||[c.title,c.scene,chapters[c.chapter].title].join(" ").toLocaleLowerCase("ru").includes(q)));
