@@ -1,0 +1,55 @@
+import unittest
+from unittest.mock import patch
+from flask import Flask
+import v2_deepseek_review as review
+
+class DeepSeekReviewTest(unittest.TestCase):
+    def setUp(self):
+        app = Flask(__name__)
+        app.register_blueprint(review.bp)
+        self.client = app.test_client()
+        self.headers = {"Origin": "https://localhost"}
+
+    def test_payload(self):
+        p = review.payload("Вымышленный пример", "folder")
+        self.assertEqual(p["model"], "gpt://folder/deepseek-v4.1-flash")
+        self.assertEqual(p["temperature"], 0.3)
+        self.assertEqual(p["max_completion_tokens"], 8192)
+        self.assertEqual(p["messages"][0]["content"], review.PROMPT.read_text(encoding="utf-8"))
+        self.assertNotIn("reasoning_effort", p)
+
+    def test_disabled(self):
+        with patch.object(review, "enabled", return_value=False), patch.object(review, "generate") as call:
+            r = self.client.post("/api/v2/owner-review", json={"message":"test","synthetic_consent":True}, headers=self.headers)
+            self.assertEqual(r.status_code, 404)
+            call.assert_not_called()
+
+    def test_authenticated_consent_quota_and_reply(self):
+        with patch.object(review, "enabled", return_value=True), patch.object(review.owner, "authorized", return_value=True), patch.object(review.owner, "reserve", return_value=(True,17)) as reserve, patch.object(review, "generate", return_value={"text":"Ответ","usage":{},"style_warning":False}) as call:
+            r = self.client.post("/api/v2/owner-review", json={"message":"test"}, headers=self.headers)
+            self.assertEqual(r.status_code, 400)
+            reserve.assert_not_called()
+            r = self.client.post("/api/v2/owner-review", json={"message":"test","synthetic_consent":True})
+            self.assertEqual(r.status_code, 403)
+            reserve.assert_not_called()
+            r = self.client.post("/api/v2/owner-review", json={"message":"test","synthetic_consent":True}, headers=self.headers)
+            self.assertEqual(r.status_code, 200)
+            self.assertEqual(r.json["remaining"],17)
+            call.assert_called_once_with("test")
+
+    def test_no_access_and_exhaustion(self):
+        data = {"message":"test","synthetic_consent":True}
+        with patch.object(review, "enabled", return_value=True), patch.object(review.owner, "authorized", return_value=False), patch.object(review, "generate") as call:
+            self.assertEqual(self.client.post("/api/v2/owner-review", json=data, headers=self.headers).status_code,404)
+            call.assert_not_called()
+        with patch.object(review, "enabled", return_value=True), patch.object(review.owner, "authorized", return_value=True), patch.object(review.owner, "reserve", return_value=(False,0)), patch.object(review, "generate") as call:
+            self.assertEqual(self.client.post("/api/v2/owner-review", json=data, headers=self.headers).status_code,429)
+            call.assert_not_called()
+
+    def test_truncated_response(self):
+        with self.assertRaises(ValueError):
+            review.parse_reply({"choices":[{"finish_reason":"length","message":{"content":"partial"}}]})
+        r=review.parse_reply({"choices":[{"finish_reason":"stop","message":{"content":"Разбор","reasoning_content":"private"}}],"usage":{"prompt_tokens":10,"completion_tokens":12,"total_tokens":22,"completion_tokens_details":{"reasoning_tokens":8}}})
+        self.assertEqual(r["text"],"Разбор")
+        self.assertEqual(r["usage"]["reasoning_tokens"],8)
+        self.assertNotIn("reasoning_content",r)
