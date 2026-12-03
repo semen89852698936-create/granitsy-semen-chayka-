@@ -64,7 +64,7 @@ def generate(message):
                            "OpenAI-Project": folder, "Content-Type": "application/json",
                            "Accept": "application/json", "x-data-logging-enabled": "false"},
                   method="POST")
-    with urlopen(req, timeout=60) as result:
+    with urlopen(req, timeout=120) as result:
         return parse_reply(json.load(result))
 
 def response(data, status=200):
@@ -141,8 +141,12 @@ def review():
         return response({"error": f"{detail} Код API: {exc.code}.", "remaining": remaining}, 502)
     except (TimeoutError, URLError) as exc:
         # No URL, headers, body or exception text in logs.
-        logging.warning("DeepSeek owner pilot network failure: %s", type(exc).__name__)
-        return response({"error": "Не удалось дождаться ответа Яндекса (сеть или тайм-аут).", "remaining": remaining}, 502)
+        reason = exc.reason if isinstance(exc, URLError) else exc
+        timed_out = isinstance(reason, TimeoutError)
+        logging.warning("DeepSeek owner pilot network failure: %s", type(reason).__name__)
+        detail = ("Яндекс не ответил за отведённые 120 секунд ожидания."
+                  if timed_out else "Сетевая ошибка при обращении к Яндексу.")
+        return response({"error": detail, "remaining": remaining}, 502)
     except (ValueError, KeyError, IndexError, TypeError):
         logging.warning("DeepSeek owner pilot incomplete or invalid completion")
         return response({"error": "Яндекс вернул незавершённый или некорректный ответ. Текст не опубликован.", "remaining": remaining}, 502)

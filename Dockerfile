@@ -10,4 +10,4 @@ COPY . /app
 RUN useradd --system --uid 10001 --create-home course && chown -R course:course /app
 USER course
 EXPOSE 8080
-CMD ["sh", "-c", "exec gunicorn --bind 0.0.0.0:${PORT:-8080} --workers 2 --threads 4 --timeout 75 --access-logfile - --error-logfile - app:app"]
+CMD ["sh", "-c", "exec gunicorn --bind 0.0.0.0:${PORT:-8080} --workers 2 --threads 4 --timeout 150 --access-logfile - --error-logfile - app:app"]
