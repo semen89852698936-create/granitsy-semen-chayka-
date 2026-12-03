@@ -191,7 +191,8 @@ def run():
                 fit()
                 # Custom answer replaces the current standard response without a manual refresh.
                 custom = page.locator('[data-own-key="survey:8"]')
-                custom.locator("..").locator("summary").click()
+                expect(custom).to_be_visible()
+                expect(custom).to_have_attribute("placeholder", "Напиши свой вариант")
                 custom.fill("Собственное учебное наблюдение")
                 expect(report).to_contain_text("Собственное учебное наблюдение")
                 expect(page.locator("#app .row").first).to_contain_text("0/30")
@@ -441,7 +442,8 @@ def run():
                 expect(page.locator('[data-dialogue-result]')).to_contain_text("Сначала безопасность")
                 page.evaluate("chapter=0;caseId=0;selected=4;go('exercise')")
                 own = page.locator('[data-own-key="case:0-0"]')
-                own.locator("xpath=ancestor::details[1]/summary").click()
+                expect(own).to_be_visible()
+                expect(own).to_have_attribute("placeholder", "Напиши свой вариант")
                 own.fill("Учебный собственный ответ")
                 assert stored()["drafts"]["own:case:0-0"]["text"] == "Учебный собственный ответ"
                 assert stored()["drafts"]["case:0-0"]["choice"] == -1

@@ -83,7 +83,7 @@
     return '<div class="feedback"><h3>Разбор следующего шага</h3><p>'+esc(d.comments[1])+'</p><h3>Рекомендация</h3><p>'+esc(d.steps[0])+'</p></div><div class="actions">'+(d.finished?''+button("Продолжить обучение","case-continue"):button("Сохранить результат","case-save"))+'</div>';
   }
   function casePanel(d){
-    return '<div class="card section" data-case-follow '+(!d.answer?'hidden':'')+'><div data-own-case-feedback '+(selected>=0?'hidden':'')+' class="feedback"><strong>Твоя реакция</strong><p>Разбор доступен для готовых вариантов ответа.</p></div><div class="eyebrow">Следующий шаг</div><h3>'+esc(d.prompt)+'</h3>'+writtenChoices("follow-answer",d.opts)+'<label class="field" for="follow-answer">Мой ответ или свой вариант</label><textarea id="follow-answer" data-own-key="'+esc(d.followKey)+'" maxlength="2000">'+esc(d.second)+'</textarea><div data-case-result aria-live="polite">'+caseResult(d)+'</div></div>';
+    return '<div class="card section" data-case-follow '+(!d.answer?'hidden':'')+'><div data-own-case-feedback '+(selected>=0?'hidden':'')+' class="feedback"><strong>Твоя реакция</strong><p>Разбор доступен для готовых вариантов ответа.</p></div><div class="eyebrow">Следующий шаг</div><h3>'+esc(d.prompt)+'</h3>'+writtenChoices("follow-answer",d.opts)+'<label class="field" for="follow-answer">Мой ответ или свой вариант</label><textarea id="follow-answer" data-own-key="'+esc(d.followKey)+'" maxlength="2000" placeholder="Напиши свой вариант">'+esc(d.second)+'</textarea><div data-case-result aria-live="polite">'+caseResult(d)+'</div></div>';
   }
   exercise=function(){return oldExercise()+casePanel(caseData())};
   document.addEventListener("input",e=>{
