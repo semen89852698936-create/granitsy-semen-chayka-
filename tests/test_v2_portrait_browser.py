@@ -142,12 +142,14 @@ def run():
                 # Rehearsal now opens the conversation simulator, not the old questionnaire.
                 page.locator('#learning-cycle [data-action="mode"][data-i="1"]').click()
                 # Validate the current authored scenario collection, including all stories in chapters one through seven and the first five in chapter eight.
-                expected_sim_ids = {f"{chapter}-{i}" for chapter in range(10) for i in range(10)}
+                expected_sim_ids = {f"{chapter}-{i}" for chapter in range(10) for i in range(10)} | {f"10-{i}" for i in range(2)}
                 cards = page.locator('[data-action="sim-open"]')
                 expect(cards).to_have_count(len(expected_sim_ids))
                 assert set(cards.evaluate_all("(els) => els.map(e => e.dataset.sim)")) == expected_sim_ids
                 for scenario_id in sorted(expected_sim_ids - {"0-0", "1-1", "5-1"}):
                     page.locator(f'[data-action="sim-open"][data-sim="{scenario_id}"]').click()
+                    if scenario_id in {"10-0", "10-1"}:
+                        expect(page.locator("[data-sim-history]")).to_contain_text("экстренные службы")
                     for round_index in range(3):
                         expect(page.locator(f'[data-sim-round="{round_index}"]')).to_be_visible()
                         expect(page.locator('[data-action="sim-choice"]')).to_have_count(5)
