@@ -141,8 +141,8 @@ def run():
                     nav("Главная")
                 # Rehearsal now opens the conversation simulator, not the old questionnaire.
                 page.locator('#learning-cycle [data-action="mode"][data-i="1"]').click()
-                # Validate the current authored scenario collection, including all stories in chapters one through five.
-                expected_sim_ids = {f"{chapter}-{i}" for chapter in range(5) for i in range(10)} | {"5-1"}
+                # Validate the current authored scenario collection, including all stories in chapters one through five and the first six in chapter six.
+                expected_sim_ids = {f"{chapter}-{i}" for chapter in range(5) for i in range(10)} | {f"5-{i}" for i in range(6)}
                 cards = page.locator('[data-action="sim-open"]')
                 expect(cards).to_have_count(len(expected_sim_ids))
                 assert set(cards.evaluate_all("(els) => els.map(e => e.dataset.sim)")) == expected_sim_ids
