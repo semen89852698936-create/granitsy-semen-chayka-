@@ -178,7 +178,9 @@ def run():
                     expect(page.locator("[data-sim-history] .dialogue")).to_have_count(i + 1)
                 summary = page.locator("[data-sim-result]")
                 expect(summary).to_contain_text("Разбор всей беседы")
-                expect(summary).to_contain_text("стратегия менялась")
+                expect(summary).to_contain_text("Как-нибудь справлюсь")
+                expect(summary).to_contain_text("Сестра всё ещё хотела бы большего")
+                expect(summary).not_to_contain_text("стратегия менялась")
                 expect(summary).to_contain_text("Как поступить иначе")
                 assert page.evaluate("state.analysisLog.filter(x=>x.key==='simulator:0-0').length") == 1
                 assert page.evaluate("state.analysisLog.find(x=>x.key==='simulator:0-0').answers.length") == 7
@@ -193,7 +195,7 @@ def run():
                 expect(page.locator("[data-sim-history]")).to_contain_text("Собственная учебная реплика")
                 page.locator('[data-action="sim-choice"]').first.click()
                 page.locator('[data-action="sim-choice"]').first.click()
-                expect(summary).to_contain_text("не получили смысловой оценки")
+                expect(summary).to_contain_text("Их смысл здесь пока не разбирается")
                 nav("Тренажёр")
                 page.locator('[data-action="sim-open"][data-sim="1-1"]').click()
                 page.locator('[data-action="sim-choice"]').first.click()
