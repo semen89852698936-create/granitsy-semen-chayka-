@@ -132,7 +132,7 @@ console.log('All 150 survey interpretations, direction and routing, 12 two-sourc
 run("state.survey={};state.reflections={};state.reflectionAnswers={};state.drafts={};state.cases={};state.analysisLog=[]");
 assert.equal(run("mainReflectionChoices.length===12&&mainReflectionChoices.every(a=>a.length===5)"),true);
 assert.equal(run("chapters.every((c,i)=>c.cases.every(x=>x.options.length===5)&&c.tasks.every((t,j)=>t.result.choices.length===5&&portraitModel.taskTags[i][j].length===5)&&c.selfReview.every((q,j)=>q.choices.length===5&&portraitModel.reviewTags[i][j].length===5))"),true);
-assert.equal(run("chapters.every((c,i)=>c.tasks.every(t=>taskResult(t).includes('data-own-key=\"task:'+t.id+'\"'))&&c.selfReview.every((q,j)=>reflectionForm(c,i).includes('data-own-key=\"review:'+i+':'+j+'\"')))"),true);
+assert.equal(run("chapters.every((c,i)=>c.tasks.every(t=>taskResult(t).includes('data-own-key=\"task:'+t.id+'\"'))&&c.selfReview.every((q,j)=>!reflectionForm(c,i).includes('data-own-key=\"review:'+i+':'+j+'\"'))&&c.selfReview.every((q,j)=>reflectionForm(c,i).split('name=\"reflection-q'+j+'\"').length-1===5))"),true);
 assert.equal(run("chapters.every((c,i)=>c.cases.every((x,j)=>{chapter=i;caseId=j;selected=4;const html=exercise();return html.includes(esc(x.options[4].feedback))&&html.includes('data-own-key=\"case:'+i+'-'+j+'\"')}))"),true);
 run("state.survey={};state.drafts={};state.reflections={};state.reflectionAnswers={};state.cases={};state.analysisLog=[];setDraft('own:review:0:0',{text:'<script>Свой ответ</script>',active:true});setDraft('reflection:0',{choices:[-1,0]});state.reflectionAnswers[0]=[-1,0]");
 assert.match(run("reflectionConclusion(0,[-1,0])"),/Разбор доступен для готовых вариантов ответа/);
