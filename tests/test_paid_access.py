@@ -201,7 +201,7 @@ class PaidCourseTests(unittest.TestCase):
     def test_v2_signed_plans_and_no_legacy_ai_credits(self):
         import v2_feedback_routes as feedback
         with patch.dict(os.environ, {'V2_CHECKOUT_ENABLED':'1','V2_REVIEW_QUOTA_ENABLED':'1'}), patch.object(feedback,'settings',return_value=('synthetic',)), patch.object(feedback,'review_mail_ready',return_value=True):
-            for i, (plan, price, quota) in enumerate((('basic','990.00',20),('extended','1990.00',50),('maximum','2990.00',100))):
+            for i, (plan, price, quota) in enumerate((('basic','990.00',20),)):
                 email = f'student{i}@example.com'
                 extra = {'REMOTE_ADDR':f'192.0.2.{i+1}'}
                 payload = {'email':email,'agreed':True,'plan':plan}
@@ -217,14 +217,15 @@ class PaidCourseTests(unittest.TestCase):
                 self.assertEqual(params['products[0][price]'],[price])
                 self.assertIn(str(quota),params['products[0][name]'][0])
                 self.assertEqual(checkout(payload).json['order_ref'],order)
-                other = 'maximum' if plan != 'maximum' else 'basic'
-                self.assertEqual(checkout({**payload,'plan':other}).status_code,409)
+                for retired in ('extended','maximum'):
+                    self.assertEqual(checkout({**payload,'plan':retired}).status_code,400)
                 self.assertIsNone(paid.verified_review_order(email))
                 self.assertFalse(paid.account_status(email)['active'])
                 flat = self._webhook_form(order,sum=price,email=email)
                 flat['order_id'] = f'provider-v2-{i}'
                 self.assertEqual(self.client.post('/api/prodamus/webhook',data=flat).status_code,403)
-                self.assertEqual(self._post_signed({**flat,'sum':'399.00'}).status_code,403)
+                for wrong in ('399.00','490.00','1990.00','2990.00'):
+                    self.assertEqual(self._post_signed({**flat,'sum':wrong}).status_code,403)
                 self.assertEqual(self._post_signed({**flat,'customer_email':'other@example.com'}).status_code,403)
                 self.assertEqual(self._post_signed({**flat,'order_id':''}).status_code,403)
                 self.assertEqual(self._post_signed({**flat,'payment_status':'failed'}).status_code,200)
@@ -248,7 +249,7 @@ class PaidCourseTests(unittest.TestCase):
         store = Store(engine, Fernet.generate_key(), b"x" * 32)
         cfg = ("synthetic", b"", b"", "", "test-v1", 86400 * 30)
         with patch.dict(os.environ, {'V2_CHECKOUT_ENABLED':'1','V2_REVIEW_QUOTA_ENABLED':'1'}), patch.object(feedback,'settings',return_value=cfg), patch.object(feedback,'store',return_value=store), patch.object(feedback,'review_mail_ready',return_value=True):
-            for i, (plan, price, quota) in enumerate((('basic','990.00',20),('extended','1990.00',50),('maximum','2990.00',100))):
+            for i, (plan, price, quota) in enumerate((('basic','990.00',20),)):
                 email = f'reviews{i}@example.com'
                 order = self.client.post('/api/v2/checkout',json={'email':email,'agreed':True,'plan':plan}).json['order_ref']
                 flat = self._webhook_form(order,sum=price,email=email)
