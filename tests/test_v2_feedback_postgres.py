@@ -146,6 +146,53 @@ class PostgresTests(unittest.TestCase):
             exhaust()
             self.assertEqual(self.db.grant_review_topup(owner, ref, price)["remaining"], 0)
 
+    def test_reserved_topups_single_order_per_exhausted_cycle(self):
+        owner = self.db.owner("reservation@example.invalid")
+        other = self.db.owner("other-reservation@example.invalid")
+        reserve = lambda price: self.db.reserve_review_topup(owner, price)
+        with self.assertRaises(Conflict):
+            reserve(49000)
+        self.db.grant_initial_review_quota(owner, "reserved-course", 99000)
+        with self.assertRaises(Conflict):
+            reserve(49000)
+        with self.assertRaises(ValueError):
+            reserve(90000)
+        count = 0
+
+        def exhaust():
+            nonlocal count
+            for _ in range(self.db.review_quota(owner)["remaining"]):
+                count += 1
+                self.db.create(owner, f"reservation-review-{count}", "follow:0-0",
+                               "synthetic", 1000, 86400, "test", True,
+                               enforce_review_quota=True)
+
+        exhaust()
+        a, b = self.parallel(lambda: reserve(49000), lambda: reserve(89000))
+        self.assertEqual(sum(x == "conflict" for x in (a, b)), 1)
+        ref, price = (b, 89000) if a == "conflict" else (a, 49000)
+        a, b = self.parallel(lambda: reserve(price), lambda: reserve(price))
+        self.assertEqual((a, b), (ref, ref))
+        self.assertEqual(self.db.review_quota(owner)["remaining"], 0)
+        with self.assertRaises(Conflict):
+            self.db.grant_review_topup(owner, "unreserved", price)
+        with self.assertRaises(Conflict):
+            self.db.grant_review_topup(other, ref, price, require_reservation=True)
+        with self.assertRaises(Conflict):
+            self.db.grant_review_topup(owner, ref, 129000, require_reservation=True)
+        grant = lambda: self.db.grant_review_topup(owner, ref, price, require_reservation=True)
+        a, b = self.parallel(grant, grant)
+        self.assertEqual(a, b)
+        self.assertEqual(a["remaining"], {49000: 10, 89000: 20}[price])
+        with self.assertRaises(Conflict):
+            reserve(price)
+        exhaust()
+        next_ref = reserve(129000)
+        self.assertNotEqual(next_ref, ref)
+        self.assertEqual(grant()["remaining"], 0)
+        self.assertEqual(self.db.grant_review_topup(
+            owner, next_ref, 129000, require_reservation=True)["remaining"], 30)
+
     def test_consultation_overlapping_confirmations(self):
         consult=Consultations(self.db)
         owners=[self.db.owner("a@example.invalid"),self.db.owner("b@example.invalid")]

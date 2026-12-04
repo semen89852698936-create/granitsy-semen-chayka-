@@ -57,6 +57,19 @@ class ReviewTopup(Base):
     credits = Column(BigInteger, nullable=False)
 
 
+class ReviewTopupReservation(Base):
+    """One immutable payment reference per exhausted quota cycle.
+
+    No expiry or replacement until the provider can prove an old link cannot
+    be paid. This table does not grant credits or create payment links.
+    """
+    __tablename__ = "individual_review_topup_reservation"
+    owner = Column(String(64), primary_key=True)
+    cycle = Column(BigInteger, primary_key=True)
+    order_ref = Column(String(64), nullable=False, unique=True)
+    price_kopecks = Column(BigInteger, nullable=False)
+
+
 class ReviewDebit(Base):
     # Minimal idempotency record, independent of encrypted content expiry.
     __tablename__ = "individual_review_debit"
@@ -157,7 +170,34 @@ class Store:
                 continue
         raise Conflict("Concurrent quota grant")
 
-    def grant_review_topup(self, owner, verified_order_ref, price_kopecks):
+    def reserve_review_topup(self, owner, price_kopecks):
+        """Internal checkout prerequisite; caller authenticates the owner.
+        Concurrent retries for the same package reuse one order reference.
+        A different package cannot replace a potentially payable order.
+        """
+        if type(price_kopecks) is not int or price_kopecks not in REVIEW_ADDONS:
+            raise ValueError("Invalid review top-up")
+        for _ in range(3):
+            try:
+                with Session(self.engine) as db, db.begin():
+                    quota = db.get(ReviewQuota, owner, with_for_update=True)
+                    if quota is None or quota.remaining != 0:
+                        raise Conflict("Previous package not exhausted")
+                    reservation = db.get(ReviewTopupReservation, (owner, quota.included))
+                    if reservation is not None:
+                        if reservation.price_kopecks != price_kopecks:
+                            raise Conflict("Another top-up order is pending")
+                        return reservation.order_ref
+                    ref = "chayka-v2-addon-" + secrets.token_hex(16)
+                    db.add(ReviewTopupReservation(owner=owner, cycle=quota.included,
+                                                   order_ref=ref, price_kopecks=price_kopecks))
+                    db.flush()
+                    return ref
+            except IntegrityError:
+                continue
+        raise Conflict("Concurrent top-up reservation")
+
+    def grant_review_topup(self, owner, verified_order_ref, price_kopecks, *, require_reservation=False):
         """Internal only: caller must verify an actual paid add-on and its owner.
         A new package is available only after the previous balance reaches zero.
         Exact callback retries are safe even after credits have been spent.
@@ -172,6 +212,13 @@ class Store:
             try:
                 with Session(self.engine) as db, db.begin():
                     quota = db.get(ReviewQuota, owner, with_for_update=True)
+                    reservation = db.execute(select(ReviewTopupReservation).where(
+                        ReviewTopupReservation.order_ref == verified_order_ref)).scalar_one_or_none()
+                    if reservation is not None:
+                        if reservation.owner != owner or reservation.price_kopecks != price_kopecks:
+                            raise Conflict("Top-up reservation does not match")
+                    elif require_reservation:
+                        raise Conflict("Missing top-up reservation")
                     prior = db.get(ReviewTopup, order_key)
                     if prior is not None:
                         if prior.owner != owner or prior.credits != credits or quota is None:
@@ -181,6 +228,11 @@ class Store:
                         raise Conflict("Initial order cannot be reused")
                     if quota is None or quota.remaining != 0:
                         raise Conflict("Previous package not exhausted")
+                    current = db.get(ReviewTopupReservation, (owner, quota.included))
+                    if current is not None and current.order_ref != verified_order_ref:
+                        raise Conflict("Another top-up order is pending")
+                    if reservation is not None and reservation.cycle != quota.included:
+                        raise Conflict("Stale top-up reservation")
                     quota.included += credits
                     quota.remaining += credits
                     db.add(ReviewTopup(order_key=order_key, owner=owner, credits=credits))
