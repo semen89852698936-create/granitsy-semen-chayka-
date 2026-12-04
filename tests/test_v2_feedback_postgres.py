@@ -6,7 +6,7 @@ from threading import Barrier
 from sqlalchemy import create_engine
 from sqlalchemy.engine import make_url
 from cryptography.fernet import Fernet
-from v2_feedback_store import Base, Store, Conflict
+from v2_feedback_store import Base, Store, Conflict, Limit
 from v2_consultation import Consultations
 
 URL = os.getenv("V2_FEEDBACK_TEST_DB","")
@@ -56,6 +56,58 @@ class PostgresTests(unittest.TestCase):
         a,b=self.parallel(lambda:self.db.allow("rate","identity",1000,1,600),
                           lambda:self.db.allow("rate","identity",1000,1,600))
         self.assertEqual(sum([a,b]),1)
+
+    def test_review_quota_initial_grants(self):
+        for price, included in ((99000, 20), (199000, 50), (299000, 100)):
+            owner = self.db.owner(f"plan{price}@example.invalid")
+            ref = f"verified-order-{price}"
+            a, b = self.parallel(
+                lambda: self.db.grant_initial_review_quota(owner, ref, price),
+                lambda: self.db.grant_initial_review_quota(owner, ref, price))
+            self.assertEqual(a, b)
+            self.assertEqual(a, {"included": included, "remaining": included,
+                                 "used": 0, "initialized": True})
+            with self.assertRaises(Conflict):
+                self.db.grant_initial_review_quota(owner, ref + "-other", price)
+            with self.assertRaises(Conflict):
+                self.db.grant_initial_review_quota(self.db.owner("other@example.invalid"), ref, price)
+        with self.assertRaises(ValueError):
+            self.db.grant_initial_review_quota(self.db.owner("invalid@example.invalid"), "old-order", 39900)
+
+    def test_review_quota_atomic_debits(self):
+        owner = self.db.owner("quota@example.invalid")
+        def submit(key, answer="synthetic", consent=True):
+            return self.db.create(owner, key, "follow:0-0", answer, 1000, 86400,
+                                  "test", consent, enforce_review_quota=True)
+        with self.assertRaises(Limit):
+            submit("not-yet-purchased")
+        self.db.grant_initial_review_quota(owner, "verified-990", 99000)
+        with self.assertRaises(ValueError):
+            submit("missing-consent", consent=False)
+        self.assertEqual(self.db.review_quota(owner)["remaining"], 20)
+        a, b = self.parallel(lambda: submit("same-review"), lambda: submit("same-review"))
+        self.assertEqual(a[0]["id"], b[0]["id"])
+        self.assertEqual(sum((a[1], b[1])), 1)
+        self.assertEqual(self.db.review_quota(owner)["remaining"], 19)
+        with self.assertRaises(Conflict):
+            submit("same-review", "different content")
+        for i in range(18):
+            submit(f"review-{i}")
+        self.assertEqual(self.db.review_quota(owner)["remaining"], 1)
+        def last(key):
+            try:
+                return submit(key)
+            except Limit:
+                return "limit"
+        a, b = self.parallel(lambda: last("last-a"), lambda: last("last-b"))
+        self.assertEqual(sum(x == "limit" for x in (a, b)), 1)
+        self.assertEqual(self.db.review_quota(owner)["remaining"], 0)
+        self.assertFalse(submit("same-review")[1])
+        self.assertEqual(self.db.review_quota(owner)["used"], 20)
+        self.db.purge(100000)
+        with self.assertRaises(Conflict):
+            self.db.create(owner, "same-review", "follow:0-0", "synthetic",
+                           100001, 86400, "test", True, enforce_review_quota=True)
 
     def test_consultation_overlapping_confirmations(self):
         consult=Consultations(self.db)

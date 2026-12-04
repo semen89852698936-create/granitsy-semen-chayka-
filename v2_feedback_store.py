@@ -36,6 +36,25 @@ class Entry(Base):
     cancelled = Column(Boolean, nullable=False, default=False)
 
 
+# Separate commercial review credits; not the old AI turn balance.
+REVIEW_PLANS = {99000: 20, 199000: 50, 299000: 100}
+
+
+class ReviewQuota(Base):
+    __tablename__ = "individual_review_quota"
+    owner = Column(String(64), primary_key=True)
+    order_key = Column(String(64), nullable=False, unique=True)
+    included = Column(BigInteger, nullable=False)
+    remaining = Column(BigInteger, nullable=False)
+
+
+class ReviewDebit(Base):
+    # Minimal idempotency record, independent of encrypted content expiry.
+    __tablename__ = "individual_review_debit"
+    request_key = Column(String(64), primary_key=True)
+    owner = Column(String(64), nullable=False, index=True)
+
+
 class ReviewMail(Base):
     """Persistent delivery record, separately encrypted recipient, no raw email index."""
     __tablename__ = "individual_review_mail"
@@ -82,6 +101,50 @@ class Store:
     def owner(self, email):
         return self.digest("owner", email.strip().lower())
 
+    @staticmethod
+    def _quota_view(row):
+        if row is None:
+            return {"included": 0, "remaining": 0, "used": 0, "initialized": False}
+        return {"included": row.included, "remaining": row.remaining,
+                "used": row.included - row.remaining, "initialized": True}
+
+    def review_quota(self, owner):
+        with Session(self.engine) as db:
+            return self._quota_view(db.get(ReviewQuota, owner))
+
+    def grant_initial_review_quota(self, owner, verified_order_ref, price_kopecks):
+        """Internal primitive only: caller must verify the paid order first.
+
+        One initial course purchase per owner. Top-ups, upgrades and refunds
+        are intentionally not implemented until their rules are approved.
+        """
+        if (type(price_kopecks) is not int or price_kopecks not in REVIEW_PLANS
+                or not isinstance(verified_order_ref, str)
+                or not 1 <= len(verified_order_ref) <= 128):
+            raise ValueError("Invalid initial review grant")
+        included = REVIEW_PLANS[price_kopecks]
+        order_key = self.digest("review-order", verified_order_ref)
+        for _ in range(3):
+            try:
+                with Session(self.engine) as db, db.begin():
+                    row = db.get(ReviewQuota, owner, with_for_update=True)
+                    prior = db.execute(select(ReviewQuota).where(
+                        ReviewQuota.order_key == order_key)).scalar_one_or_none()
+                    if prior is not None:
+                        if prior.owner != owner or prior.included != included:
+                            raise Conflict("Order already assigned")
+                        return self._quota_view(prior)
+                    if row is not None:
+                        raise Conflict("Initial quota already granted")
+                    row = ReviewQuota(owner=owner, order_key=order_key,
+                                      included=included, remaining=included)
+                    db.add(row)
+                    db.flush()
+                    return self._quota_view(row)
+            except IntegrityError:
+                continue
+        raise Conflict("Concurrent quota grant")
+
     def encrypt(self, value):
         return self.cipher.encrypt(json.dumps(value, ensure_ascii=False).encode())
 
@@ -127,7 +190,7 @@ class Store:
                 continue
         raise RuntimeError("Rate control unavailable")
 
-    def create(self, owner, request_id, source, answer, now, retention, policy, consent, *, ai_consent=False, email=None):
+    def create(self, owner, request_id, source, answer, now, retention, policy, consent, *, ai_consent=False, email=None, enforce_review_quota=False):
         submit(now, consent)
         if retention <= 0 or not policy:
             raise ValueError("Invalid policy")
@@ -142,6 +205,8 @@ class Store:
             return db.execute(select(Entry).where(Entry.owner == owner, Entry.request_key == key)).scalar_one_or_none()
         try:
             with Session(self.engine) as db, db.begin():
+                quota = (db.get(ReviewQuota, owner, with_for_update=True)
+                         if enforce_review_quota else None)
                 row = existing(db)
                 if row is not None:
                     if row.cancelled:
@@ -149,6 +214,13 @@ class Store:
                     if row.fingerprint != fingerprint:
                         raise Conflict("Request ID reused with different content")
                     return self._participant(row, now), False
+                if enforce_review_quota:
+                    if db.get(ReviewDebit, key) is not None:
+                        raise Conflict("Request ID already consumed")
+                    if quota is None or quota.remaining <= 0:
+                        raise Limit("No review credits available")
+                    quota.remaining -= 1
+                    db.add(ReviewDebit(request_key=key, owner=owner))
                 due_at = now + MIN_DELAY + secrets.randbelow(TARGET_DELAY - MIN_DELAY + 1) if email else None
                 if due_at is not None:
                     payload["due_at"] = due_at
