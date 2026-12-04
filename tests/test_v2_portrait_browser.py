@@ -566,7 +566,9 @@ def run():
                     if i == 0:
                         card = page.locator('[data-task-card="0-0"]')
                         card.locator("summary").click()
-                        check_intro(card.locator("textarea[data-task-note] + p"))
+                        expect(page.locator("textarea[data-task-note]")).to_have_count(0)
+                        check_intro(card.locator("[data-task-question]"))
+                        expect(card.locator("[data-task-result]")).to_have_count(5)
                         field = card.locator('[data-own-key="task:0-0"]')
                         send = card.locator('[data-task-review="0-0"]')
                         expect(send).to_be_hidden()
