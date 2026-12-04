@@ -37,6 +37,12 @@ def run():
                         legacy = page.locator("#legacy-boundaries")
                         if legacy.count() and legacy.get_attribute("open") is None:
                             legacy.locator("summary").first.click()
+                # Check the actual responsive type size, not merely the presence of a CSS rule.
+                intro_size = "22px" if width == 1440 else "20px"
+                def check_intro(locator):
+                    expect(locator).to_be_visible()
+                    expect(locator).to_have_css("font-size", intro_size)
+                expect(page.locator('.nav [data-v="consultation"]')).to_contain_text("Он-лайн консультация")
                 # First visible opening and reload: reveal letters once per page load, preserve the complete text.
                 notice = page.locator("#course-hero-intro")
                 intro_text = "Личные границы не для того, чтобы отгородиться от людей. Они помогают быть рядом, не теряя себя. Здесь можно учиться слышать свои желания, принимать чужие и разговаривать без необходимости побеждать."
@@ -170,6 +176,8 @@ def run():
                 assert page.locator("#guide-work").count() == 0
                 page.locator('[data-action="sim-open"][data-sim="0-0"]').click()
                 expect(page.locator("[data-sim-history]")).to_contain_text("Я уже забронировала отпуск")
+                check_intro(page.locator("[data-sim-history] > p:first-of-type"))
+                check_intro(page.locator(".lede:has(+[data-sim-history])"))
                 for i, choice in enumerate((2, 0, 1)):
                     expect(page.locator(f'[data-sim-round="{i}"]')).to_be_visible()
                     expect(page.locator('[data-action="sim-choice"]')).to_have_count(5)
@@ -423,6 +431,7 @@ def run():
                     assert page.locator('[data-action="complete"]').count() == 0
                     assert page.locator("[data-dialogue-stop]").count() == 0
                     for j in range(3):
+                        check_intro(page.locator("#chapter-dialogue > h3"))
                         assert page.locator('[data-dialogue-choice]').count() == 5
                         assert page.locator('#dialogue-own').count() == 0
                         expect(page.locator('[data-dialogue-next]')).to_be_disabled()
@@ -449,6 +458,7 @@ def run():
                     if i == 0:
                         card = page.locator('[data-task-card="0-0"]')
                         card.locator("summary").click()
+                        check_intro(card.locator("textarea[data-task-note] + p"))
                         field = card.locator('[data-own-key="task:0-0"]')
                         send = card.locator('[data-task-review="0-0"]')
                         expect(send).to_be_hidden()
@@ -464,6 +474,7 @@ def run():
                         assert page.evaluate("taskDone('0-0')")
                         expect(send).to_be_hidden()
                     page.evaluate(f"chapter={i};caseId=0;selected=-1;go('exercise')")
+                    check_intro(page.locator(".dialogue > .eyebrow + p"))
                     assert page.locator('[data-action="option"]').count() == 5
                     page.locator('[data-action="option"]').nth(4).click()
                     assert page.locator('[data-case-feedback]').is_visible()
