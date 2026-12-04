@@ -424,7 +424,7 @@ def run():
                     assert page.locator("[data-dialogue-stop]").count() == 0
                     for j in range(3):
                         assert page.locator('[data-dialogue-choice]').count() == 5
-                        assert page.locator('#dialogue-own').count() == 1
+                        assert page.locator('#dialogue-own').count() == 0
                         expect(page.locator('[data-dialogue-next]')).to_be_disabled()
                         # Risk choices intentionally end the dialogue; dedicated tests below cover that path.
                         risk_choices = page.evaluate("([i,j]) => chapterDialogues[i].risk.filter(r=>r[0]===j).map(r=>r[1])", [i,j])
@@ -495,20 +495,22 @@ def run():
                 expect(report).to_contain_text("Собственное учебное наблюдение")
                 nav("Дневник")
                 expect(page.locator("details").filter(has_text="Собственное учебное наблюдение").first).to_have_count(1)
-                # 9. Chapter 2: answer dependency, own text, safety, saved portrait.
+                # 9. Chapter 2: fixed options, enlarged feedback, safety, saved portrait.
                 page.evaluate("chapter=1;go('lesson')")
                 page.locator('[data-dialogue-edit]').click()
                 page.locator('[data-dialogue-choice]').nth(2).click()
                 page.locator('[data-dialogue-next]').click()
                 expect(page.locator('#chapter-dialogue')).to_contain_text("Приватность и конфиденциальность")
-                page.locator('#dialogue-own').fill("Мне трудно объяснить своё решение")
+                assert page.locator('#dialogue-own').count() == 0
+                expect(page.locator('[data-dialogue-next]')).to_be_disabled()
+                page.locator('[data-dialogue-choice]').nth(0).click()
+                expect(page.locator('[data-dialogue-feedback]')).to_have_css("font-size", "19px")
                 page.locator('[data-dialogue-next]').click()
                 page.locator('[data-dialogue-choice]').nth(0).click()
                 page.locator('[data-dialogue-next]').click()
-                expect(page.locator('[data-dialogue-result]')).to_contain_text("Разбор относится к выбранным готовым ответам.")
-                assert page.locator('[data-dialogue-task]').count() == 0
+                expect(page.locator('[data-dialogue-result]')).to_contain_text("Твой общий разбор")
+                expect(page.locator('[data-dialogue-result]')).not_to_contain_text("Разбор относится к выбранным готовым ответам.")
                 nav("Мой портрет")
-                expect(report).to_contain_text("Мне трудно объяснить своё решение")
                 page.evaluate("chapter=1;go('lesson')")
                 page.locator('[data-dialogue-edit]').click()
                 page.locator('[data-dialogue-next]').click()
