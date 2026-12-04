@@ -616,30 +616,24 @@ def run():
                 expect(page.locator("[data-route-tasks]")).to_have_text("1 / 120")
                 expect(page.locator("[data-current-learning-step]")).to_contain_text("Можно вернуться к практике")
                 assert page.locator("[data-learning-phase]").count() == 0
-                # Case completion must follow both answers; archived once, editable after reload.
+                # Case completion retains a flag only, never the chosen answers or analyses.
                 page.evaluate("chapter=0;caseId=0;selected=-1;go('exercise')")
                 page.locator('[data-action="option"]').first.click()
                 assert page.locator('[data-action="case-save"]').count() == 0
-                assert not any(r["key"] == "case:0-0" for r in stored()["analysisLog"])
                 page.locator('[data-written-target="follow-answer"]').first.click()
                 expect(page.locator('[data-case-result]')).to_contain_text("Рекомендация")
-                page.locator('[data-action="case-save"]').click()
-                row = stored()["analysisLog"][0]
-                assert row["key"] == "case:0-0" and len(row["answers"]) == 2
-                assert len(row["comments"]) == 2 and row["steps"]
-                expect(page.locator('[data-action="case-continue"]')).to_be_visible()
-                page.reload()
-                page.evaluate("chapter=0;caseId=0;selected=draft('case:0-0').choice;go('exercise')")
-                expect(page.locator('[data-action="case-continue"]')).to_be_visible()
+                assert stored()["cases"]["0-0"] is True
+                assert not any(r["key"] == "case:0-0" for r in stored()["analysisLog"])
                 page.locator('#follow-answer').fill("Собственное учебное наблюдение")
-                expect(page.locator('[data-case-result]')).to_contain_text("Разбор доступен для готовых вариантов ответа.")
-                page.locator('[data-action="case-save"]').click()
-                assert len([r for r in stored()["analysisLog"] if r["key"] == "case:0-0"]) == 2
-                page.locator('[data-action="case-continue"]').click()
-                assert page.locator('[data-case-follow]').count() == 0
+                assert not page.evaluate("JSON.stringify(localStorage).includes('Собственное учебное наблюдение')")
+                assert not any(k.startswith(("case:", "follow:", "own:case:", "own:follow:")) for k in stored()["drafts"])
                 nav("Мой портрет")
-                expect(report).to_contain_text("Собственное учебное наблюдение")
-                assert any(r["key"] == "case:0-0" for r in stored()["analysisLog"])
+                expect(report).not_to_contain_text("Собственное учебное наблюдение")
+                page.reload()
+                page.evaluate("chapter=0;caseId=0;selected=-1;go('exercise')")
+                expect(page.locator('[data-own-key="case:0-0"]')).to_have_value("")
+                expect(page.locator('#follow-answer')).to_have_value("")
+                assert stored()["cases"]["0-0"] is True
                 # 9. Chapter 2: fixed options, enlarged feedback, safety, saved portrait.
                 page.evaluate("chapter=1;go('lesson')")
                 page.locator('[data-dialogue-edit]').click()
@@ -673,11 +667,11 @@ def run():
                 expect(own).to_be_visible()
                 expect(own).to_have_attribute("placeholder", "Если хотите получить авторский разбор - напишите свой ответ здесь")
                 own.fill("Учебный собственный ответ")
-                assert stored()["drafts"]["own:case:0-0"]["text"] == "Учебный собственный ответ"
-                assert stored()["drafts"]["case:0-0"]["choice"] == -1
+                assert "own:case:0-0" not in stored()["drafts"]
+                assert "case:0-0" not in stored()["drafts"]
                 assert page.locator("[data-case-feedback]").is_hidden()
                 page.locator('[data-action="option"]').first.click()
-                assert stored()["drafts"]["own:case:0-0"]["active"] is False
+                assert "own:case:0-0" not in stored()["drafts"]
                 nav("Мой портрет")
                 assert page.locator('[data-own-key^="survey:"]').count() == 0
                 assert page.locator('[data-written-target^="map-"]').count() == 35
