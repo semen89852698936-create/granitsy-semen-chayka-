@@ -85,8 +85,11 @@ def home():
     return res
 
 @bp.get("/v2/author-intro.m4a")
-def author_intro():
-    # The author explicitly supplied this recording for the course welcome.
+@bp.get("/v2/author-chapter-<chapter>.m4a")
+def author_intro(chapter=None):
+    # Serve only author recordings assigned to the welcome and confirmed chapters.
+    if chapter is not None and chapter not in ("01", "02", "03"):
+        return response({"error": "Запись не найдена."}, 404)
     if paid.enabled():
         if not paid.configured():
             return response({"error": "Доступ пока настраивается."}, 503)
@@ -95,7 +98,7 @@ def author_intro():
                 return response({"error": "Войди в свой аккаунт."}, 401)
         except Exception:
             return response({"error": "Проверка доступа временно недоступна."}, 503)
-    path = ROOT / "author-intro.m4a"
+    path = ROOT / ("author-intro.m4a" if chapter is None else f"author-chapter-{chapter}.m4a")
     if not path.is_file():
         return response({"error": "Запись не найдена."}, 404)
     res = send_file(path, mimetype="audio/mp4", conditional=True)
