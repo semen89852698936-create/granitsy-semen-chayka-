@@ -57,7 +57,10 @@ run("state.drafts={};setDraft(dialogueKey(1),{answers:[{choice:0},{choice:-1,tex
 assert.equal(run("dialogueSynthesis(1).partial"),true);
 assert.equal(run("dialogueSynthesis(1).task"),null);
 assert.match(run("dialogueReport(1)"),/&lt;script&gt;/);
-assert.match(run("reviewArchive()"),/Собственный ответ/);
+// The diary was removed; keep checking the chapter's own report above.
+assert.equal(run("typeof reviewArchive"),"undefined");
+assert.doesNotMatch(nav.innerHTML,/Дневник/);
+assert.match(nav.innerHTML,/Он-лайн консультация/);
 run("state.drafts={};setDraft(dialogueKey(10),{answers:[{choice:2},{choice:1},{choice:2}],step:2});dialogueFinish(10)");
 assert.equal(run("dialogueRisk(10)"),false);
 assert.equal(run("portraitSafety()"),false);
