@@ -179,10 +179,47 @@ def run():
                         expect(page.locator('[data-action="sim-choice"]')).to_have_count(5)
                         page.locator('[data-action="sim-choice"]').nth(round_index).click()
                         expect(page.locator("[data-sim-history] .dialogue")).to_have_count(round_index + 1)
-                    expect(page.locator("[data-sim-result]")).to_contain_text("Разбор всей беседы")
+                    expect(page.locator("[data-sim-result]")).to_contain_text("Разбор всей беседы" if scenario_id == "7-0" else "Комментарии к выбранным ответам")
                     assert page.evaluate("(id) => state.analysisLog.filter(x => x.key === 'simulator:' + id).length", scenario_id) == 0
                     assert page.evaluate("(id) => !('simulator:' + id in state.drafts)", scenario_id)
                     nav("Тренажёр")
+                # Exact authored reviews: ten different three-turn paths, not merged generic comments.
+                for choices, expected in {
+                    (0,0,0): "возможностью рассчитывать на тебя",
+                    (1,1,1): "заботу о собственном беспокойстве",
+                    (2,2,2): "какая большая история",
+                    (3,3,3): "боится остаться без денег",
+                    (4,4,4): "совсем другое направление",
+                    (0,2,3): "Тогда в ход пошли деньги за квартиру",
+                    (3,2,0): "предстоит сделать чуть более сложную вещь",
+                    (4,3,2): "первоначальная уступка",
+                    (0,1,2): "последняя реплика возвращает разговор",
+                    (2,0,4): "получилось восстановить контакт",
+                }.items():
+                    page.locator('[data-action="sim-open"][data-sim="7-0"]').click()
+                    for choice in choices:
+                        page.locator('[data-action="sim-choice"]').nth(choice).click()
+                    whole = page.locator('[data-sim-result][data-review-kind="whole"]')
+                    expect(whole).to_contain_text("Разбор всей беседы")
+                    expect(whole).to_contain_text(expected)
+                    expect(whole).to_contain_text("Как поступить иначе")
+                    expect(whole).not_to_contain_text("Комментарии к выбранным ответам")
+                    assert page.evaluate("!Object.keys(state.drafts).some(k=>k.startsWith('simulator:'))")
+                    nav("Тренажёр")
+                # An unreviewed combination and a free-form reply cannot reuse an exact review.
+                page.locator('[data-action="sim-open"][data-sim="7-0"]').click()
+                for choice in (0,0,1):
+                    page.locator('[data-action="sim-choice"]').nth(choice).click()
+                expect(page.locator('[data-sim-result][data-review-kind="comments"]')).to_contain_text("Комментарии к выбранным ответам")
+                nav("Тренажёр")
+                page.locator('[data-action="sim-open"][data-sim="7-0"]').click()
+                page.locator("#sim-own").fill("Собственная пробная реплика")
+                page.locator('[data-action="sim-own"]').click()
+                for choice in (0,0):
+                    page.locator('[data-action="sim-choice"]').nth(choice).click()
+                expect(page.locator('[data-sim-result][data-review-kind="comments"]')).to_contain_text("Рекомендации")
+                assert page.evaluate("!JSON.stringify(localStorage).includes('Собственная пробная реплика')")
+                nav("Тренажёр")
                 assert page.locator("#guide-work").count() == 0
                 page.locator('[data-action="sim-open"][data-sim="0-0"]').click()
                 expect(page.locator("[data-sim-history]")).to_contain_text("Я уже забронировала отпуск")
@@ -195,7 +232,7 @@ def run():
                     page.locator('[data-action="sim-choice"]').nth(choice).click()
                     expect(page.locator("[data-sim-history] .dialogue")).to_have_count(i + 1)
                 summary = page.locator("[data-sim-result]")
-                expect(summary).to_contain_text("Разбор всей беседы")
+                expect(summary).to_contain_text("Комментарии к выбранным ответам")
                 expect(summary).to_contain_text("Как-нибудь справлюсь")
                 expect(summary).to_contain_text("Сестра всё ещё хотела бы большего")
                 expect(summary).not_to_contain_text("стратегия менялась")
