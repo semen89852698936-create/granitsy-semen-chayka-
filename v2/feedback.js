@@ -70,6 +70,17 @@ if(document.body.dataset.role==="author"){
     const signature=JSON.stringify(payload);
     if(signature!==lastPayload){requestId=crypto.randomUUID();lastPayload=signature}
     const result=await api("/requests","POST",{...payload,request_id:requestId});
+    // Exercise progress is local; record it only after the server accepts the request.
+    if(reviewMail&&/^task:(?:[0-9]|1[01])-[0-9]$/.test(payload.source)&&typeof result.id==="string"&&result.id){
+      try{
+        const key="granitsy-v2-cases-20261129",stored=JSON.parse(localStorage.getItem(key)||"{}");
+        stored.drafts=stored.drafts||{};
+        stored.drafts[payload.source]={...stored.drafts[payload.source],choice:-1,reviewRequestId:result.id,reviewSubmitted:true};
+        const own="own:"+payload.source;
+        stored.drafts[own]={...stored.drafts[own],text:payload.answer,active:true};
+        localStorage.setItem(key,JSON.stringify(stored));
+      }catch{}
+    }
     $("answer").value="";$("consent").checked=false;$("ai-consent").checked=false;lastPayload=null;requestId=null;
     status(reviewMail?"Обращение принято. Разбор будет отправлен на почту после проверки автором.":"Ответ отправлен. Разбор появится здесь после авторского одобрения.");await load();await open(result.id);
   }));
