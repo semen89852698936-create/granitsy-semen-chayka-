@@ -43,6 +43,11 @@ def run():
                     expect(locator).to_be_visible()
                     expect(locator).to_have_css("font-size", intro_size)
                 expect(page.locator('.nav [data-v="consultation"]')).to_contain_text("Он-лайн консультация")
+                quota = page.locator(".nav [data-review-quota]")
+                expect(quota).to_be_visible()
+                expect(quota.locator("[data-quota-values]")).to_be_hidden()
+                assert quota.evaluate("(el) => el.nextElementSibling?.dataset.v === 'consultation'")
+                expect(quota.locator("[data-remaining]")).to_have_text("")
                 # First visible opening and reload: reveal letters once per page load, preserve the complete text.
                 notice = page.locator("#course-hero-intro")
                 intro_audio = page.locator("#author-intro-audio")
@@ -170,8 +175,14 @@ def run():
                     if chapter_index == 10:
                         assert bridge.locator('[data-action="mode"]').count() == 0
                     nav("Главная")
-                # Rehearsal now opens the conversation simulator, not the old questionnaire.
+                # Preparing a real conversation opens the worksheet; the simulator remains in the menu.
                 page.locator('#learning-cycle [data-action="mode"][data-i="1"]').click()
+                assert page.evaluate("view === 'mode' && mode === 1")
+                expect(page.locator("#guide-work")).to_be_visible()
+                expect(page.locator("[data-dialogue-method]")).to_be_visible()
+                expect(page.locator('[data-action="sim-open"]')).to_have_count(0)
+                nav("Тренажёр")
+                assert page.evaluate("view === 'practice'")
                 # Validate the authored dialogue collection across all twelve chapters.
                 expected_sim_ids = {f"{chapter}-{i}" for chapter in range(12) for i in range(10)}
                 cards = page.locator('[data-action="sim-open"]')
