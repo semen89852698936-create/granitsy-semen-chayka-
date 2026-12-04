@@ -17,7 +17,7 @@ function add(){
   for(const field of document.querySelectorAll("textarea[data-own-key],#dialogue-own,textarea[id^=map-],textarea[id^=guide-]")){
     const key=source(field);if(!key||field.dataset.feedbackAttached)continue;
     field.dataset.feedbackAttached="1";
-    const b=document.createElement("button");b.type="button";b.className="secondary";b.textContent="Отправить свой ответ на разбор";
+    const b=document.createElement("button");b.type="button";b.className="secondary";b.textContent="Получить разбор от автора курса";
     b.addEventListener("click",()=>{
       const answer=field.value.trim(),id=source(field);
       if(!answer||!id){field.focus();return}
