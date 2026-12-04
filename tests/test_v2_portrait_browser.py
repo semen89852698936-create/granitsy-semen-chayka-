@@ -49,6 +49,8 @@ def run():
                 expect(intro_audio).to_be_visible()
                 expect(intro_audio).to_have_attribute("src", "/v2/author-intro.m4a")
                 expect(intro_audio).to_have_attribute("preload", "metadata")
+                expect(intro_audio).to_have_attribute("controlslist", "nodownload")
+                assert intro_audio.evaluate("(e) => e.controlsList.contains('nodownload')")
                 assert intro_audio.evaluate("(e) => e.controls && !e.autoplay && e.paused && e.getBoundingClientRect().right <= innerWidth")
                 intro_text = "Личные границы не для того, чтобы отгородиться от людей. Они помогают быть рядом, не теряя себя. Здесь можно учиться слышать свои желания, принимать чужие и разговаривать без необходимости побеждать."
                 footer_notice = page.locator("#app .notice").filter(has_text="Самостоятельный курс: изучай главы, разбирай жизненные ситуации и практикуйся в жизни.")
