@@ -103,6 +103,28 @@ class V2Test(unittest.TestCase):
         with patch.object(v2.paid, "enabled", return_value=True), patch.object(v2.paid, "configured", return_value=True), patch.object(v2, "email_for_request", return_value=None):
             self.assertEqual(self.client.get("/v2/author-intro.m4a").status_code, 401)
 
+    def test_chapter_audio_routes(self):
+        # Synthetic bytes only: exercise access, missing assets and range behavior.
+        with tempfile.TemporaryDirectory() as temp, patch.object(v2, "ROOT", Path(temp)):
+            raw = b"synthetic audio route test" * 8
+            for chapter in ("01", "02", "03", "04"):
+                (Path(temp) / f"author-chapter-{chapter}.m4a").write_bytes(raw)
+            with patch.object(v2.paid, "enabled", return_value=False):
+                for chapter in ("01", "02", "03"):
+                    url = f"/v2/author-chapter-{chapter}.m4a"
+                    with self.client.head(url) as head:
+                        self.assertEqual(head.status_code, 200)
+                        self.assertEqual(head.mimetype, "audio/mp4")
+                        self.assertEqual(head.data, b"")
+                    with self.client.get(url, headers={"Range":"bytes=0-31"}) as part:
+                        self.assertEqual(part.status_code, 206)
+                        self.assertEqual(part.data, raw[:32])
+                self.assertEqual(self.client.head("/v2/author-chapter-04.m4a").status_code, 404)
+                (Path(temp) / "author-chapter-03.m4a").unlink()
+                self.assertEqual(self.client.head("/v2/author-chapter-03.m4a").status_code, 404)
+            with patch.object(v2.paid, "enabled", return_value=True), patch.object(v2.paid, "configured", return_value=True), patch.object(v2, "email_for_request", return_value=None):
+                self.assertEqual(self.client.head("/v2/author-chapter-01.m4a").status_code, 401)
+
     def test_owner_mode_is_closed_by_default(self):
         with patch.dict("os.environ", {"V2_OWNER_TEST_ENABLED": "0"}):
             self.assertEqual(self.client.get("/v2/owner-test").status_code, 404)
