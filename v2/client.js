@@ -588,8 +588,8 @@
     if(!value){const e=document.querySelector("[data-sim-error]");if(e)e.textContent="Напиши свою реплику.";return}
     turns.push({choice,text:value,reaction:choice===-1?s.own[n]:o[1]});
     render();
-    // Read the latest interlocutor reply before the next choices or final review.
-    document.querySelector("[data-sim-history] .dialogue:last-child")?.scrollIntoView({block:"start",behavior:"instant"});
+    // Start at the participant reply so the latest exchange can be read together.
+    document.querySelector("[data-sim-history] > .feedback:nth-last-child(2)")?.scrollIntoView({block:"start",behavior:"instant"});
   }
   document.addEventListener("click",e=>{
     const b=e.target.closest("[data-action]");if(!b)return;
