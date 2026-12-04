@@ -14,9 +14,20 @@ const document={
   querySelectorAll(s){return s==='[data-task-card]'?[task]:[];},
   addEventListener(name,fn){(events[name]||=[]).push(fn);}
 };
-const ctx=vm.createContext({document,localStorage,window:{scrollTo(){}},location:{pathname:'/v2'},alert(){},confirm(){return true}});
+const ctx=vm.createContext({document,localStorage,window:{scrollTo(){},addEventListener(name,fn){(events['window:'+name]||=[]).push(fn);}},location:{pathname:'/v2'},alert(){},confirm(){return true}});
 vm.runInContext(script,ctx);
 const run=s=>vm.runInContext(s,ctx);
+// Simulate restoring a page from the browser back/forward cache.
+assert.equal(events['window:pageshow'].length,1);
+const progressKey=run('KEY'), initialState=run('JSON.stringify(state)');
+localStorage.setItem(progressKey,JSON.stringify({...JSON.parse(initialState),survey:{0:3}}));
+for(const fn of events['window:pageshow'])fn({persisted:false});
+assert.equal(run('state.survey[0]'),JSON.parse(initialState).survey?.[0]);
+for(const fn of events['window:pageshow'])fn({persisted:true});
+assert.equal(run('state.survey[0]'),3);
+run('state=JSON.parse('+JSON.stringify(initialState)+')');
+localStorage.removeItem(progressKey);
+
 const click=(selector,dataset={})=>{const b={dataset};for(const fn of events.click)fn({target:{closest:s=>s===selector?b:null}})};
 
 run("chapter=1;go('lesson')");
