@@ -238,6 +238,39 @@ class PaidCourseTests(unittest.TestCase):
                 self.assertEqual(checkout(payload).status_code,409)
             self.assertEqual(self.client.post('/api/checkout',json={'email':'other@example.com','agreed':True}).status_code,409)
 
+    def test_v2_paid_order_initializes_and_debits_separate_review_store(self):
+        import v2_feedback_routes as feedback
+        from cryptography.fernet import Fernet
+        from sqlalchemy import create_engine
+        from v2_feedback_store import Store
+        engine = create_engine("sqlite:///" + str(Path(self.temp.name) / "reviews.sqlite"))
+        self.addCleanup(engine.dispose)
+        store = Store(engine, Fernet.generate_key(), b"x" * 32)
+        cfg = ("synthetic", b"", b"", "", "test-v1", 86400 * 30)
+        with patch.dict(os.environ, {'V2_CHECKOUT_ENABLED':'1','V2_REVIEW_QUOTA_ENABLED':'1'}), patch.object(feedback,'settings',return_value=cfg), patch.object(feedback,'store',return_value=store), patch.object(feedback,'review_mail_ready',return_value=True):
+            for i, (plan, price, quota) in enumerate((('basic','990.00',20),('extended','1990.00',50),('maximum','2990.00',100))):
+                email = f'reviews{i}@example.com'
+                order = self.client.post('/api/v2/checkout',json={'email':email,'agreed':True,'plan':plan}).json['order_ref']
+                flat = self._webhook_form(order,sum=price,email=email)
+                flat['order_id'] = f'provider-review-{i}'
+                self.assertEqual(self._post_signed(flat).status_code,200)
+                self.client.set_cookie(paid.COOKIE_NAME,paid.issue_session(email),domain="localhost")
+                status = '/api/v2/feedback/status'
+                request_path = '/api/v2/feedback/requests'
+                headers = {'Origin':'https://localhost','Sec-Fetch-Site':'same-origin'}
+                payload = {'request_id':f'synthetic-paid-review-{i}','source':'follow:0-0','answer':'Учебный ответ','consent':True,'policy_version':'test-v1','urgent':False}
+                def remaining():
+                    r = self.client.get(status,base_url='https://localhost')
+                    self.assertEqual(r.status_code,200,r.get_data(as_text=True))
+                    return r.json['review_quota']['remaining']
+                self.assertEqual(remaining(),quota)
+                first = self.client.post(request_path,json=payload,base_url='https://localhost',headers=headers)
+                self.assertEqual(first.status_code,201,first.get_data(as_text=True))
+                self.assertEqual(self.client.post(request_path,json=payload,base_url='https://localhost',headers=headers).json['id'],first.json['id'])
+                self.assertEqual(self._post_signed(flat).status_code,200)
+                self.assertEqual(remaining(),quota-1)
+                self.assertEqual(paid.account_status(email)['total_remaining'],0)
+
     def test_v2_checkout_requires_review_delivery(self):
         import v2_feedback_routes as feedback
         with patch.dict(os.environ, {'V2_CHECKOUT_ENABLED':'1','V2_REVIEW_QUOTA_ENABLED':'1'}), patch.object(feedback,'settings',return_value=None):
