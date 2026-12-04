@@ -252,6 +252,12 @@ def run():
                     assert page.locator("[data-sim-result]").count() == 0
                     page.locator('[data-action="sim-choice"]').nth(choice).click()
                     expect(page.locator("[data-sim-history] .dialogue")).to_have_count(i + 1)
+                    page.wait_for_function("""() => {
+                        const reply = document.querySelector('[data-sim-history] .dialogue:last-child');
+                        if (!reply) return false;
+                        const r = reply.getBoundingClientRect();
+                        return r.top >= -1 && r.bottom <= window.innerHeight + 1;
+                    }""")
                 summary = page.locator("[data-sim-result]")
                 expect(summary).to_contain_text("Комментарии к выбранным ответам")
                 expect(summary).to_contain_text("Как-нибудь справлюсь")
@@ -271,6 +277,12 @@ def run():
                 assert page.evaluate("!JSON.stringify(localStorage).includes('Собственная учебная реплика')")
                 page.locator('[data-action="sim-own"]').click()
                 expect(page.locator("[data-sim-history]")).to_contain_text("Собственная учебная реплика")
+                page.wait_for_function("""() => {
+                        const reply = document.querySelector('[data-sim-history] .dialogue:last-child');
+                        if (!reply) return false;
+                        const r = reply.getBoundingClientRect();
+                        return r.top >= -1 && r.bottom <= window.innerHeight + 1;
+                    }""")
                 page.locator('[data-action="sim-choice"]').first.click()
                 page.locator('[data-action="sim-choice"]').first.click()
                 expect(summary).to_contain_text("Как поступить иначе")
