@@ -22,12 +22,14 @@ class V2Test(unittest.TestCase):
         page = self.client.get("/v2/plans")
         self.assertEqual(page.status_code, 200)
         html = page.get_data(as_text=True)
-        for price in ("990 ₽", "490 ₽"):
+        for price in ("990 ₽", "490 ₽", "900 ₽", "1 300 ₽"):
             self.assertIn(price, html)
         for retired in ("399 ₽", "1 990 ₽", "2 990 ₽"):
             self.assertNotIn(retired, html)
         self.assertEqual(html.count('type="button" disabled'), 1)
         self.assertIn("20</p><strong>Авторских разборов включено", html)
+        self.assertEqual(re.findall(r'data-addon="(\d+)"', html), ["10", "20", "30"])
+        self.assertIn("Когда закончатся включённые", html)
         self.assertEqual(self.client.get("/v2/review-quota.js").status_code, 200)
 
     def test_data_and_routes(self):

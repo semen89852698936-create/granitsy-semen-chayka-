@@ -37,7 +37,8 @@ class Entry(Base):
 
 
 # Separate commercial review credits; not the old AI turn balance.
-REVIEW_PLANS = {99000: 20, 199000: 50, 299000: 100}
+REVIEW_PLANS = {99000: 20, 199000: 50, 299000: 100}  # Historical initial grants remain readable.
+REVIEW_ADDONS = {49000: 10, 90000: 20, 130000: 30}
 
 
 class ReviewQuota(Base):
@@ -46,6 +47,14 @@ class ReviewQuota(Base):
     order_key = Column(String(64), nullable=False, unique=True)
     included = Column(BigInteger, nullable=False)
     remaining = Column(BigInteger, nullable=False)
+
+
+class ReviewTopup(Base):
+    """Minimal durable idempotency ledger for verified add-on payments."""
+    __tablename__ = "individual_review_topup"
+    order_key = Column(String(64), primary_key=True)
+    owner = Column(String(64), nullable=False, index=True)
+    credits = Column(BigInteger, nullable=False)
 
 
 class ReviewDebit(Base):
@@ -115,8 +124,8 @@ class Store:
     def grant_initial_review_quota(self, owner, verified_order_ref, price_kopecks):
         """Internal primitive only: caller must verify the paid order first.
 
-        One initial course purchase per owner. Top-ups, upgrades and refunds
-        are intentionally not implemented until their rules are approved.
+        One initial course purchase per owner. Approved top-ups use a separate ledger.
+        Refunds and upgrades are not implemented.
         """
         if (type(price_kopecks) is not int or price_kopecks not in REVIEW_PLANS
                 or not isinstance(verified_order_ref, str)
@@ -128,10 +137,13 @@ class Store:
             try:
                 with Session(self.engine) as db, db.begin():
                     row = db.get(ReviewQuota, owner, with_for_update=True)
+                    if db.get(ReviewTopup, order_key) is not None:
+                        raise Conflict("Top-up order cannot be reused")
                     prior = db.execute(select(ReviewQuota).where(
                         ReviewQuota.order_key == order_key)).scalar_one_or_none()
                     if prior is not None:
-                        if prior.owner != owner or prior.included != included:
+                        additions = db.scalar(select(func.coalesce(func.sum(ReviewTopup.credits), 0)).where(ReviewTopup.owner == owner))
+                        if prior.owner != owner or prior.included - additions != included:
                             raise Conflict("Order already assigned")
                         return self._quota_view(prior)
                     if row is not None:
@@ -144,6 +156,39 @@ class Store:
             except IntegrityError:
                 continue
         raise Conflict("Concurrent quota grant")
+
+    def grant_review_topup(self, owner, verified_order_ref, price_kopecks):
+        """Internal only: caller must verify an actual paid add-on and its owner.
+        A new package is available only after the previous balance reaches zero.
+        Exact callback retries are safe even after credits have been spent.
+        """
+        if (type(price_kopecks) is not int or price_kopecks not in REVIEW_ADDONS
+                or not isinstance(verified_order_ref, str)
+                or not 1 <= len(verified_order_ref) <= 128):
+            raise ValueError("Invalid review top-up")
+        credits = REVIEW_ADDONS[price_kopecks]
+        order_key = self.digest("review-order", verified_order_ref)
+        for _ in range(3):
+            try:
+                with Session(self.engine) as db, db.begin():
+                    quota = db.get(ReviewQuota, owner, with_for_update=True)
+                    prior = db.get(ReviewTopup, order_key)
+                    if prior is not None:
+                        if prior.owner != owner or prior.credits != credits or quota is None:
+                            raise Conflict("Top-up order already assigned")
+                        return self._quota_view(quota)
+                    if db.execute(select(ReviewQuota).where(ReviewQuota.order_key == order_key)).scalar_one_or_none() is not None:
+                        raise Conflict("Initial order cannot be reused")
+                    if quota is None or quota.remaining != 0:
+                        raise Conflict("Previous package not exhausted")
+                    quota.included += credits
+                    quota.remaining += credits
+                    db.add(ReviewTopup(order_key=order_key, owner=owner, credits=credits))
+                    db.flush()
+                    return self._quota_view(quota)
+            except IntegrityError:
+                continue
+        raise Conflict("Concurrent top-up grant")
 
     def encrypt(self, value):
         return self.cipher.encrypt(json.dumps(value, ensure_ascii=False).encode())

@@ -5,7 +5,7 @@ function draw(){
  const panel=document.querySelector("[data-review-quota]");
  if(!panel)return;
  const q=config?.review_quota;
- const valid=q?.initialized===true&&[20,50,100].includes(q.included)&&Number.isInteger(q.remaining)&&q.remaining>=0&&q.remaining<=q.included&&q.used===q.included-q.remaining;
+ const valid=q?.initialized===true&&Number.isSafeInteger(q.included)&&q.included>=20&&Number.isInteger(q.remaining)&&q.remaining>=0&&q.remaining<=q.included&&q.used===q.included-q.remaining;
  panel.hidden=false;
  panel.querySelector("[data-quota-values]").hidden=!valid;
  const msg=panel.querySelector("[data-quota-message]");

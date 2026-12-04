@@ -109,6 +109,42 @@ class PostgresTests(unittest.TestCase):
             self.db.create(owner, "same-review", "follow:0-0", "synthetic",
                            100001, 86400, "test", True, enforce_review_quota=True)
 
+    def test_review_topups_only_after_exhaustion_and_idempotent(self):
+        owner = self.db.owner("topup@example.invalid")
+        other = self.db.owner("another@example.invalid")
+        with self.assertRaises(Conflict):
+            self.db.grant_review_topup(owner, "no-course", 49000)
+        self.db.grant_initial_review_quota(owner, "course-order", 99000)
+        with self.assertRaises(Conflict):
+            self.db.grant_review_topup(owner, "too-early", 49000)
+        with self.assertRaises(ValueError):
+            self.db.grant_review_topup(owner, "bad-price", 99000)
+        n = 0
+        def exhaust():
+            nonlocal n
+            for _ in range(self.db.review_quota(owner)["remaining"]):
+                n += 1
+                self.db.create(owner, f"topup-test-{n}", "follow:0-0", "synthetic",
+                               1000, 86400, "test", True, enforce_review_quota=True)
+        for price, credits in ((49000, 10), (90000, 20), (130000, 30), (49000, 10)):
+            exhaust()
+            ref = f"verified-topup-{n}"
+            with self.assertRaises(Conflict):
+                self.db.grant_review_topup(owner, "course-order", price)
+            a, b = self.parallel(lambda: self.db.grant_review_topup(owner, ref, price),
+                                 lambda: self.db.grant_review_topup(owner, ref, price))
+            self.assertEqual(a, b)
+            self.assertEqual(a["remaining"], credits)
+            self.assertEqual(a["used"], n)
+            self.assertEqual(a["included"], n + credits)
+            self.assertEqual(self.db.grant_initial_review_quota(owner, "course-order", 99000), a)
+            with self.assertRaises(Conflict):
+                self.db.grant_review_topup(owner, ref + "-second", price)
+            with self.assertRaises(Conflict):
+                self.db.grant_review_topup(other, ref, price)
+            exhaust()
+            self.assertEqual(self.db.grant_review_topup(owner, ref, price)["remaining"], 0)
+
     def test_consultation_overlapping_confirmations(self):
         consult=Consultations(self.db)
         owners=[self.db.owner("a@example.invalid"),self.db.owner("b@example.invalid")]
