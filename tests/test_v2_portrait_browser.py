@@ -258,16 +258,9 @@ def run():
                 expect(report).not_to_contain_text("Опросник:")
                 expect(report).not_to_contain_text("Согласие ради сохранения близости")
                 fit()
-                # Custom answer replaces the current standard response without a manual refresh.
-                custom = page.locator('[data-own-key="survey:8"]')
-                expect(custom).to_be_visible()
-                expect(custom).to_have_attribute("placeholder", "Напиши свой вариант")
-                custom.fill("Собственное учебное наблюдение")
-                expect(report).to_contain_text("Собственное учебное наблюдение")
-                expect(page.locator("#app .row").first).to_contain_text("0/30")
-                custom.fill("")
-                expect(report).not_to_contain_text("Собственное учебное наблюдение")
-                expect(report).to_contain_text("По мере прохождения курса здесь будет формироваться твой психологический портрет с индивидуальными рекомендациями.")
+                # The frequency survey accepts only its five fixed responses.
+                assert page.locator('[data-own-key^="survey:"]').count() == 0
+                expect(page.locator("#app .row").first).to_contain_text("1/30")
                 # 2. Convergent self-reports with a resource and limiting observation.
                 fresh()
                 for i, v in [(6, 4), (8, 4), (9, 0), (11, 3), (2, 4)]:
@@ -451,6 +444,25 @@ def run():
                     for j in range(10):
                         assert page.locator(f'[data-task-result="{i}-{j}"]').count() == 5
                         assert page.locator(f'[data-own-key="task:{i}-{j}"]').count() == 1
+                        assert page.locator(f'[data-task-review="{i}-{j}"]').count() == 1
+                        assert page.locator(f'[data-task="{i}-{j}"]').count() == 0
+                    if i == 0:
+                        card = page.locator('[data-task-card="0-0"]')
+                        card.locator("summary").click()
+                        field = card.locator('[data-own-key="task:0-0"]')
+                        send = card.locator('[data-task-review="0-0"]')
+                        expect(send).to_be_hidden()
+                        card.locator('[data-task-result]').first.click()
+                        assert page.evaluate("taskDone('0-0')")
+                        field.fill("Учебный собственный ответ")
+                        assert not page.evaluate("taskDone('0-0')")
+                        expect(send).to_be_visible()
+                        send.click()
+                        expect(card.locator('[data-task-review-status]')).to_contain_text("пока недоступны")
+                        assert not page.evaluate("taskDone('0-0')")
+                        card.locator('[data-task-result]').first.click()
+                        assert page.evaluate("taskDone('0-0')")
+                        expect(send).to_be_hidden()
                     page.evaluate(f"chapter={i};caseId=0;selected=-1;go('exercise')")
                     assert page.locator('[data-action="option"]').count() == 5
                     page.locator('[data-action="option"]').nth(4).click()
@@ -520,7 +532,7 @@ def run():
                 page.locator('[data-action="option"]').first.click()
                 assert stored()["drafts"]["own:case:0-0"]["active"] is False
                 nav("Мой портрет")
-                assert page.locator('[data-own-key^="survey:"]').count() == 30
+                assert page.locator('[data-own-key^="survey:"]').count() == 0
                 assert page.locator('[data-written-target^="map-"]').count() == 35
                 assert page.locator('input[name="map-q0"]').count() == 5
                 assert page.locator('input[name="map-q1"]').count() == 0
