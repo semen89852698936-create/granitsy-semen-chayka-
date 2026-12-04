@@ -127,14 +127,10 @@ def run():
                 back.click()
                 assert page.evaluate("view === 'home'")
                 expect(back).to_be_disabled()
-                for section in ("portrait", "route", "practice", "tasks", "journal", "about", "consultation"):
+                for section in ("portrait", "route", "practice", "tasks", "about", "consultation"):
                     page.locator(f'.nav [data-v="{section}"]').click()
                     expect(back).to_be_visible()
                     expect(back).to_be_enabled()
-                    if section == "journal":
-                        save = page.get_by_role("button", name="Сохранить запись", exact=True)
-                        expect(save).to_have_css("background-image", gold)
-                        expect(save).to_have_css("color", "rgb(32, 36, 43)")
                     back.click()
                     assert page.evaluate("view === 'home'")
                 expect(back).to_be_disabled()
@@ -211,7 +207,7 @@ def run():
                 expect(summary).not_to_contain_text("Разговор сохранён")
                 assert page.evaluate("!JSON.stringify(state).includes('Собственная учебная реплика')")
                 assert page.evaluate("!JSON.stringify(localStorage).includes('Собственная учебная реплика')")
-                nav("Дневник")
+                nav("Мой портрет")
                 expect(page.locator("#app")).not_to_contain_text("Собственная учебная реплика")
                 nav("Тренажёр")
                 page.locator('[data-action="sim-open"][data-sim="5-1"]').click()
@@ -325,8 +321,7 @@ def run():
                 nav("Мой портрет")
                 expect(page.locator('input[data-q="6"][value="0"]')).to_be_checked()
                 expect(report).to_contain_text("Как меняются твои ответы")
-                nav("Дневник")
-                expect(page.get_by_text("Мои ответы, разборы и рекомендации", exact=True)).to_be_visible()
+                assert page.locator('.nav [data-v="journal"]').count() == 0
                 # 4. Actual self-reported risk with archived advice.
                 fresh()
                 for i, v in [(6, 4), (8, 4)]:
@@ -532,8 +527,7 @@ def run():
                 assert page.locator('[data-case-follow]').count() == 0
                 nav("Мой портрет")
                 expect(report).to_contain_text("Собственное учебное наблюдение")
-                nav("Дневник")
-                expect(page.locator("details").filter(has_text="Собственное учебное наблюдение").first).to_have_count(1)
+                assert any(r["key"] == "case:0-0" for r in stored()["analysisLog"])
                 # 9. Chapter 2: fixed options, enlarged feedback, safety, saved portrait.
                 page.evaluate("chapter=1;go('lesson')")
                 page.locator('[data-dialogue-edit]').click()
@@ -584,9 +578,22 @@ def run():
                     for j in range(2):
                         assert page.locator(f'input[name="guide-q{j}"]').count() == 5
                     assert page.locator(f'[data-own-key^="guide:{i}:"]').count() == 2
-                nav("Дневник")
-                for j in range(1,4):
-                    assert page.locator(f'[data-written-target="j{j}"]').count() == 5
+                nav("Главная")
+                expect(page.locator('.nav [data-v="journal"]')).to_have_count(0)
+                expect(page.locator('[data-v="journal"]')).to_have_count(0)
+                expect(page.locator("#app")).not_to_contain_text("Дневник личных границ")
+                # Remove legacy journal notes while retaining unrelated course progress.
+                page.evaluate("""() => {
+                    state.journal=[{text:['Старая дневниковая запись']}];
+                    state.drafts.journal={j1:'Старый дневниковый черновик'};
+                    state.drafts['task:0-0']={choice:0};
+                    save();
+                }""")
+                page.reload()
+                assert page.evaluate("!('journal' in state) && !('journal' in state.drafts)")
+                assert page.evaluate("state.drafts['task:0-0'].choice===0")
+                assert page.evaluate("!JSON.stringify(localStorage).includes('Старая дневниковая запись')")
+                expect(page.locator('.nav [data-v="journal"]')).to_have_count(0)
                 # Consultation is a persistent native menu item, even before activation.
                 consultation = page.locator('.nav button[data-v="consultation"]')
                 expect(consultation).to_have_count(1)
@@ -661,7 +668,7 @@ def run():
                 }""")
                 assert audit == 600
                 print(f"PASS: all 120 follow-up questions and 600 individual reviews at {width}x{height}")
-                print(f"PASS: chapter question surfaces and custom answer interaction; map, guides and journal at {width}x{height}")
+                print(f"PASS: chapter question surfaces and custom answer interaction; map and guides; journal removed at {width}x{height}")
                 assert not errors, errors
                 print(f"PASS: seven synthetic profile paths, Chromium {width}x{height}, no page errors or document overflow")
                 context.close()

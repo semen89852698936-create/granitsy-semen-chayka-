@@ -127,7 +127,7 @@
   document.addEventListener("input",e=>{if(view!=="mode")return;const key=e.target.dataset?.ownKey;if(key?.startsWith(guideKey()+':')&&e.target.value.trim()){const i=Number(key.split(':')[2]);setDraft(guideKey(),{['q'+i]:-1,finished:null});document.querySelectorAll('input[name="guide-q'+i+'"]').forEach(x=>x.checked=false);document.getElementById('guide-result').innerHTML='<p class="muted">Разбор доступен для готовых вариантов ответа.</p>';return}const m=e.target.id?.match(/^guide-(\d+)$/);if(m){setDraft(guideKey(),{['f'+m[1]]:e.target.value,finished:null});document.getElementById("guide-result").innerHTML=""}});
   document.addEventListener("click",e=>{
     const b=e.target.closest("[data-action]");if(!b||view!=="mode")return;
-    if(b.dataset.action==="guide-clear"&&confirm("Очистить текущие ответы? Сохранённые разборы останутся в дневнике."))clearGuide();
+    if(b.dataset.action==="guide-clear"&&confirm("Очистить текущие ответы?"))clearGuide();
     if(b.dataset.action==="guide-review"){
       const g=guides[mode]||guides[0],panel=document.getElementById("guide-result");
       const answers=g.fields.map((f,i)=>({label:f[0],value:document.getElementById("guide-"+i).value.trim()}));
