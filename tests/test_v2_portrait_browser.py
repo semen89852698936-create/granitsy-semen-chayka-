@@ -137,6 +137,19 @@ def run():
                 page.evaluate("window.scrollTo(0,0)")
                 assert page.locator("[data-learning-phase]").count() == 4
                 assert page.locator("[data-learning-phase] .chapter").count() == 12
+                # Home is the catalogue; My path is the participant's progress.
+                assert page.locator("[data-personal-progress]").count() == 0
+                nav("Мой путь")
+                expect(page.locator("[data-personal-progress]")).to_be_visible()
+                assert page.locator("[data-learning-phase]").count() == 0
+                assert page.locator("[data-chapter-status-list] .card").count() == 12
+                page.evaluate("chapter=2;go('lesson')")
+                page.reload()
+                nav("Мой путь")
+                assert page.locator('[data-current-learning-step] [data-action="chapter"]').get_attribute("data-i") == "2"
+                page.get_by_role("button", name="Продолжить обучение", exact=True).click()
+                assert page.evaluate("view === 'lesson' && chapter === 2")
+                nav("Главная")
                 expect(page.locator("#learning-cycle")).to_be_visible()
                 labels = page.locator("#learning-cycle .eyebrow")
                 expect(labels).to_have_count(4)
@@ -504,6 +517,9 @@ def run():
                     assert page.locator('[data-written-target="follow-answer"]').count() == 5
                 nav("Мой путь")
                 expect(page.get_by_text("Самоанализ завершён: 12/12", exact=True)).to_be_visible()
+                expect(page.locator("[data-route-tasks]")).to_have_text("1 / 120")
+                expect(page.locator("[data-current-learning-step]")).to_contain_text("Можно вернуться к практике")
+                assert page.locator("[data-learning-phase]").count() == 0
                 # Case completion must follow both answers; archived once, editable after reload.
                 page.evaluate("chapter=0;caseId=0;selected=-1;go('exercise')")
                 page.locator('[data-action="option"]').first.click()
