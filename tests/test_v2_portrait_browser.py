@@ -206,6 +206,27 @@ def run():
                     expect(whole).not_to_contain_text("Комментарии к выбранным ответам")
                     assert page.evaluate("!Object.keys(state.drafts).some(k=>k.startsWith('simulator:'))")
                     nav("Тренажёр")
+                # Ten distinct chapter pilots: exact combinations only, no saved history.
+                for scenario, choices, expected in (
+                    ("0-0", (2,2,4), "С обещанием вышла спешка"),
+                    ("1-1", (0,2,0), "действует ли это правило и в твоё отсутствие"),
+                    ("2-0", (2,4,1), "В вашем бизнесе постоянно работать не буду"),
+                    ("3-0", (0,4,2), "не отменяет необходимости выяснить собственные обязательства"),
+                    ("4-0", (1,2,0), "распределение вечерних дел заранее"),
+                    ("5-1", (2,1,4), "с понедельника я не начинаю"),
+                    ("6-0", (2,0,2), "сегодня мои планы остаются в силе"),
+                    ("7-0", (3,0,2), "Мне не нужны доказательства"),
+                    ("8-0", (2,1,0), "Подтвердите надёжный присмотр за ребёнком"),
+                    ("10-1", (2,2,0), "местные экстренные службы"),
+                ):
+                    page.locator(f'[data-action="sim-open"][data-sim="{scenario}"]').click()
+                    for choice in choices:
+                        page.locator('[data-action="sim-choice"]').nth(choice).click()
+                    whole = page.locator('[data-sim-result][data-review-kind="whole"]')
+                    expect(whole).to_contain_text("Разбор всей беседы")
+                    assert expected.casefold() in whole.inner_text().casefold()
+                    assert page.evaluate("!Object.keys(state.drafts).some(k=>k.startsWith('simulator:'))")
+                    nav("Тренажёр")
                 # An unreviewed combination and a free-form reply cannot reuse an exact review.
                 page.locator('[data-action="sim-open"][data-sim="7-0"]').click()
                 for choice in (0,0,1):
