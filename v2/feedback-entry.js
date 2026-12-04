@@ -10,10 +10,6 @@ function source(field){
   return null;
 }
 function add(){
-  const nav=document.querySelector(".nav");
-  if(nav&&!nav.querySelector("[data-review-quota]")&&!nav.querySelector("[data-feedback-link]")){
-    const b=document.createElement("button");b.type="button";b.dataset.feedbackLink="";b.textContent="✉ Индивидуальные разборы";b.addEventListener("click",()=>location.assign("/v2/feedback"));nav.append(b);
-  }
   for(const field of document.querySelectorAll("textarea[data-own-key],#dialogue-own,textarea[id^=map-],textarea[id^=guide-]")){
     const key=source(field);if(!key||field.dataset.feedbackAttached)continue;
     field.dataset.feedbackAttached="1";

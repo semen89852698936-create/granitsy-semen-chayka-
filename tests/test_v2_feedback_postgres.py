@@ -117,8 +117,9 @@ class PostgresTests(unittest.TestCase):
         self.db.grant_initial_review_quota(owner, "course-order", 99000)
         with self.assertRaises(Conflict):
             self.db.grant_review_topup(owner, "too-early", 49000)
-        with self.assertRaises(ValueError):
-            self.db.grant_review_topup(owner, "bad-price", 99000)
+        for retired_price in (99000, 90000, 130000):
+            with self.assertRaises(ValueError):
+                self.db.grant_review_topup(owner, "bad-price", retired_price)
         n = 0
         def exhaust():
             nonlocal n
@@ -126,7 +127,7 @@ class PostgresTests(unittest.TestCase):
                 n += 1
                 self.db.create(owner, f"topup-test-{n}", "follow:0-0", "synthetic",
                                1000, 86400, "test", True, enforce_review_quota=True)
-        for price, credits in ((49000, 10), (90000, 20), (130000, 30), (49000, 10)):
+        for price, credits in ((49000, 10), (89000, 20), (129000, 30), (49000, 10)):
             exhaust()
             ref = f"verified-topup-{n}"
             with self.assertRaises(Conflict):

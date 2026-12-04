@@ -38,7 +38,7 @@ class Entry(Base):
 
 # Separate commercial review credits; not the old AI turn balance.
 REVIEW_PLANS = {99000: 20, 199000: 50, 299000: 100}  # Historical initial grants remain readable.
-REVIEW_ADDONS = {49000: 10, 90000: 20, 130000: 30}
+REVIEW_ADDONS = {49000: 10, 89000: 20, 129000: 30}
 
 
 class ReviewQuota(Base):

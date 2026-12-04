@@ -26,7 +26,7 @@ from sqlalchemy.exc import IntegrityError
 PRICE = Decimal("399.00")
 V2_REVIEW_PLANS = {"basic": (99000, 20)}
 # Approved add-on catalogue; checkout remains unimplemented.
-V2_REVIEW_ADDONS = {"10": (49000, 10), "20": (90000, 20), "30": (130000, 30)}
+V2_REVIEW_ADDONS = {"10": (49000, 10), "20": (89000, 20), "30": (129000, 30)}
 # An explicit lifetime entitlement marker in the existing BigInteger column.
 # This avoids database migrations and preserves already-created account records.
 # Login sessions still expire after 30 days, but can be renewed free of charge.

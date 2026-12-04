@@ -22,9 +22,9 @@ class V2Test(unittest.TestCase):
         page = self.client.get("/v2/plans")
         self.assertEqual(page.status_code, 200)
         html = page.get_data(as_text=True)
-        for price in ("990 ₽", "490 ₽", "900 ₽", "1 300 ₽"):
+        for price in ("990 ₽", "490 ₽", "890 ₽", "1 290 ₽"):
             self.assertIn(price, html)
-        for retired in ("399 ₽", "1 990 ₽", "2 990 ₽"):
+        for retired in ("399 ₽", "1 990 ₽", "2 990 ₽", "900 ₽", "1 300 ₽"):
             self.assertNotIn(retired, html)
         self.assertEqual(html.count('type="button" disabled'), 1)
         self.assertIn("20</p><strong>Авторских разборов включено", html)
