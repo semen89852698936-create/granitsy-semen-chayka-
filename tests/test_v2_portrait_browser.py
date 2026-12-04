@@ -253,10 +253,11 @@ def run():
                     page.locator('[data-action="sim-choice"]').nth(choice).click()
                     expect(page.locator("[data-sim-history] .dialogue")).to_have_count(i + 1)
                     page.wait_for_function("""() => {
-                        const reply = document.querySelector('[data-sim-history] .dialogue:last-child');
-                        if (!reply) return false;
-                        const r = reply.getBoundingClientRect();
-                        return r.top >= -1 && r.bottom <= window.innerHeight + 1;
+                        const reply = document.querySelector('[data-sim-history] > .dialogue:last-child');
+                        const own = reply?.previousElementSibling;
+                        if (!own?.matches('.feedback')) return false;
+                        const a = own.getBoundingClientRect(), b = reply.getBoundingClientRect();
+                        return a.top >= -1 && a.top <= 2 && b.top >= a.bottom && b.bottom <= window.innerHeight + 1;
                     }""")
                 summary = page.locator("[data-sim-result]")
                 expect(summary).to_contain_text("Комментарии к выбранным ответам")
@@ -278,10 +279,11 @@ def run():
                 page.locator('[data-action="sim-own"]').click()
                 expect(page.locator("[data-sim-history]")).to_contain_text("Собственная учебная реплика")
                 page.wait_for_function("""() => {
-                        const reply = document.querySelector('[data-sim-history] .dialogue:last-child');
-                        if (!reply) return false;
-                        const r = reply.getBoundingClientRect();
-                        return r.top >= -1 && r.bottom <= window.innerHeight + 1;
+                        const reply = document.querySelector('[data-sim-history] > .dialogue:last-child');
+                        const own = reply?.previousElementSibling;
+                        if (!own?.matches('.feedback')) return false;
+                        const a = own.getBoundingClientRect(), b = reply.getBoundingClientRect();
+                        return a.top >= -1 && a.top <= 2 && b.top >= a.bottom && b.bottom <= window.innerHeight + 1;
                     }""")
                 page.locator('[data-action="sim-choice"]').first.click()
                 page.locator('[data-action="sim-choice"]').first.click()
