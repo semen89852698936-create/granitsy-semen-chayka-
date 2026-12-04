@@ -84,6 +84,26 @@ def home():
     res.headers["X-Robots-Tag"] = "noindex, nofollow"
     return res
 
+@bp.get("/v2/author-intro.m4a")
+def author_intro():
+    # The author explicitly supplied this recording for the course welcome.
+    if paid.enabled():
+        if not paid.configured():
+            return response({"error": "Доступ пока настраивается."}, 503)
+        try:
+            if not email_for_request():
+                return response({"error": "Войди в свой аккаунт."}, 401)
+        except Exception:
+            return response({"error": "Проверка доступа временно недоступна."}, 503)
+    path = ROOT / "author-intro.m4a"
+    if not path.is_file():
+        return response({"error": "Запись не найдена."}, 404)
+    res = send_file(path, mimetype="audio/mp4", conditional=True)
+    res.headers["Cache-Control"] = "private, no-cache"
+    res.headers["X-Content-Type-Options"] = "nosniff"
+    res.headers["X-Robots-Tag"] = "noindex, nofollow"
+    return res
+
 @bp.get("/v2/client.js")
 def client():
     return send_file(ROOT / "client.js", mimetype="application/javascript")

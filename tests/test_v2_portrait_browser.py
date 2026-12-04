@@ -45,6 +45,11 @@ def run():
                 expect(page.locator('.nav [data-v="consultation"]')).to_contain_text("Он-лайн консультация")
                 # First visible opening and reload: reveal letters once per page load, preserve the complete text.
                 notice = page.locator("#course-hero-intro")
+                intro_audio = page.locator("#author-intro-audio")
+                expect(intro_audio).to_be_visible()
+                expect(intro_audio).to_have_attribute("src", "/v2/author-intro.m4a")
+                expect(intro_audio).to_have_attribute("preload", "metadata")
+                assert intro_audio.evaluate("(e) => e.controls && !e.autoplay && e.paused && e.getBoundingClientRect().right <= innerWidth")
                 intro_text = "Личные границы не для того, чтобы отгородиться от людей. Они помогают быть рядом, не теряя себя. Здесь можно учиться слышать свои желания, принимать чужие и разговаривать без необходимости побеждать."
                 footer_notice = page.locator("#app .notice").filter(has_text="Самостоятельный курс: изучай главы, разбирай жизненные ситуации и практикуйся в жизни.")
                 expect(footer_notice.locator(".course-intro-chars")).to_have_count(0)

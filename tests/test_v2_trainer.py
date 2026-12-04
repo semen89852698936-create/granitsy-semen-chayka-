@@ -85,6 +85,24 @@ class V2Test(unittest.TestCase):
             self.assertEqual(self.client.get("/v2/exercises").status_code, 200)
             self.assertEqual(self.client.get("/v2/client.js").status_code, 200)
             self.assertFalse(self.client.get("/api/v2/status").json["available"])
+    def test_author_intro_recording(self):
+        import hashlib
+        asset = v2.ROOT / "author-intro.m4a"
+        raw = asset.read_bytes()
+        self.assertEqual(len(raw), 1242974)
+        self.assertEqual(hashlib.sha256(raw).hexdigest(),
+                         "7d33bee22d8dfa441edc95c4e2fc9eb27b040fe3ba419666ec4fac67055b54e1")
+        with patch.object(v2.paid, "enabled", return_value=False):
+            with self.client.get("/v2/author-intro.m4a") as audio:
+                self.assertEqual(audio.status_code, 200)
+                self.assertEqual(audio.mimetype, "audio/mp4")
+                self.assertEqual(audio.data, raw)
+            with self.client.get("/v2/author-intro.m4a", headers={"Range": "bytes=0-31"}) as part:
+                self.assertEqual(part.status_code, 206)
+                self.assertEqual(part.data, raw[:32])
+        with patch.object(v2.paid, "enabled", return_value=True), patch.object(v2.paid, "configured", return_value=True), patch.object(v2, "email_for_request", return_value=None):
+            self.assertEqual(self.client.get("/v2/author-intro.m4a").status_code, 401)
+
     def test_owner_mode_is_closed_by_default(self):
         with patch.dict("os.environ", {"V2_OWNER_TEST_ENABLED": "0"}):
             self.assertEqual(self.client.get("/v2/owner-test").status_code, 404)
