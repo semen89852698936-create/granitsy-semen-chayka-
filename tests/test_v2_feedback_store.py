@@ -72,6 +72,16 @@ class FeedbackTests(unittest.TestCase):
             self.assertEqual(self.call("POST", "/requests", self.data).json["id"], id)
             self.assertEqual(self.call("GET", "/status").json["review_quota"]["remaining"], 19)
 
+    def test_simulator_review_source_and_explicit_consent(self):
+        catalog = api.source_catalog()
+        self.assertIn("Я уже забронировала отпуск", catalog["sim:0-0:0:start"]["question"])
+        self.assertIn("Мне надо понимать", catalog["sim:0-0:1:0"]["question"])
+        self.assertIn("sim:0-0:2:-1", catalog)
+        self.assertNotIn("sim:0-0:0:-1", catalog)
+        data = {**self.data, "source": "sim:0-0:1:0"}
+        self.assertEqual(self.call("POST", "/requests", {**data, "consent": False}).status_code, 400)
+        self.assertEqual(self.call("POST", "/requests", data).status_code, 201)
+
     def test_isolation_and_consent(self):
         self.assertEqual(self.call("POST", "/requests", {**self.data,"consent":False}).status_code, 400)
         self.assertEqual(self.call("POST", "/requests", {**self.data,"policy_version":"wrong"}).status_code, 400)

@@ -360,6 +360,26 @@ def source_catalog():
     for i, f in zip(map_field_ids, map_fields):
         result[f"map-field:{i}"] = {"title": "Карта сценария", "question": f[0], "context": f[1]}
     client = (ROOT / "client.js").read_text(encoding="utf-8")
+    # Simulator feedback covers a single explicit reply, not the conversation transcript.
+    # Include the exact scripted preceding statement in the validated source context.
+    scenarios = decoder.raw_decode(client.split("const scenarios=", 1)[1])[0]
+    for scenario in scenarios:
+        i, j = (int(x) for x in scenario["id"].split("-"))
+        case = main["chapters"][i]["cases"][j]
+        for n in range(3):
+            previous_choices = ("start",) if n == 0 else range(-1, 5)
+            for previous in previous_choices:
+                if n == 0:
+                    reaction = scenario["opening"]
+                elif previous == -1:
+                    reaction = scenario["own"][n - 1]
+                else:
+                    reaction = scenario["rounds"][n - 1][previous][1]
+                result[f"sim:{scenario['id']}:{n}:{previous}"] = {
+                    "title": case["title"],
+                    "question": f"Реплика собеседника (раунд {n + 1}): {reaction}",
+                    "context": case["scene"],
+                }
     guide_reviews = decoder.raw_decode(client.split("const guideReviews=", 1)[1])[0]
     # The guide declaration is JS object syntax; each fields array itself is JSON.
     guide_fields = [decoder.raw_decode(x)[0] for x in re.findall(r"fields:\s*(\[.*?\])(?=\})", client.split("const followChoices=", 1)[0], re.S)]

@@ -83,7 +83,7 @@
     return '<div class="feedback"><h3>Разбор следующего шага</h3><p>'+esc(d.comments[1])+'</p><h3>Рекомендация</h3><p>'+esc(d.steps[0])+'</p></div><div class="actions">'+(d.finished?''+button("Продолжить обучение","case-continue"):button("Сохранить результат","case-save"))+'</div>';
   }
   function casePanel(d){
-    return '<div class="card section" data-case-follow '+(!d.answer?'hidden':'')+'><div data-own-case-feedback '+(selected>=0?'hidden':'')+' class="feedback"><strong>Твоя реакция</strong><p>Разбор доступен для готовых вариантов ответа.</p></div><div class="eyebrow">Следующий шаг</div><h3>'+esc(d.prompt)+'</h3>'+writtenChoices("follow-answer",d.opts)+'<label class="field" for="follow-answer">Мой ответ или свой вариант</label><textarea id="follow-answer" data-own-key="'+esc(d.followKey)+'" maxlength="2000" placeholder="Напиши свой вариант">'+esc(d.second)+'</textarea><div data-case-result aria-live="polite">'+caseResult(d)+'</div></div>';
+    return '<div class="card section" data-case-follow '+(!d.answer?'hidden':'')+'><div data-own-case-feedback '+(selected>=0?'hidden':'')+' class="feedback"><strong>Твоя реакция</strong><p>Разбор доступен для готовых вариантов ответа.</p></div><div class="eyebrow">Следующий шаг</div><h3>'+esc(d.prompt)+'</h3>'+writtenChoices("follow-answer",d.opts)+'<label class="field" for="follow-answer">Мой ответ или свой вариант</label><textarea id="follow-answer" data-own-key="'+esc(d.followKey)+'" maxlength="2000" placeholder="Если хотите получить авторский разбор - напишите свой ответ здесь">'+esc(d.second)+'</textarea><div data-case-result aria-live="polite">'+caseResult(d)+'</div></div>';
   }
   exercise=function(){return oldExercise()+casePanel(caseData())};
   document.addEventListener("input",e=>{
@@ -567,7 +567,7 @@
       body='<section class="section" data-sim-result data-review-kind="'+(r.whole?'whole':'comments')+'"><h2>'+heading+'</h2><div class="feedback">'+r.comments.map(x=>'<p>'+esc(x)+'</p>').join("")+'<h3>Как поступить иначе</h3>'+r.steps.map(x=>'<p>'+esc(x)+'</p>').join("")+'</div></section>';
     }else{
       body='<section class="section" data-sim-round="'+n+'"><h2>Что ты ответишь?</h2>'+s.rounds[n].map((o,i)=>button(esc(o[0]),"sim-choice",'data-sim-choice="'+i+'"',"option")).join("")+
-        '<label class="field" for="sim-own">Свой ответ (без индивидуального разбора)</label><textarea id="sim-own" maxlength="2000" placeholder="Напиши свой вариант"></textarea>'+button("Отправить свою реплику","sim-own")+'<p data-sim-error role="status"></p></section>';
+        '<label class="field" for="sim-own">Свой ответ</label><textarea id="sim-own" data-feedback-source="'+esc("sim:"+s.id+":"+n+":"+(n===0?"start":turns[n-1].choice))+'" maxlength="2000" placeholder="Если хотите получить авторский разбор - напишите свой ответ здесь"></textarea>'+button("Отправить свою реплику","sim-own")+'<p data-sim-error role="status"></p></section>';
     }
     return '<button class="back" data-action="go" data-v="practice">← Тренажёр</button>'+title("Диалог · "+Math.min(n+1,3)+" из 3",esc(material(s).title),esc(material(s).scene))+history+body+
       '<div class="actions">'+button("Начать заново","sim-reset","","secondary")+'</div>';

@@ -253,8 +253,11 @@ def run():
                 expect(page.locator('[data-sim-result][data-review-kind="comments"]')).to_contain_text("Комментарии к выбранным ответам")
                 nav("Тренажёр")
                 page.locator('[data-action="sim-open"][data-sim="7-0"]').click()
+                expect(page.locator("#sim-own")).to_have_attribute("placeholder", "Если хотите получить авторский разбор - напишите свой ответ здесь")
+                expect(page.locator("#sim-own")).to_have_attribute("data-feedback-source", "sim:7-0:0:start")
                 page.locator("#sim-own").fill("Собственная пробная реплика")
                 page.locator('[data-action="sim-own"]').click()
+                expect(page.locator("#sim-own")).to_have_attribute("data-feedback-source", "sim:7-0:1:-1")
                 for choice in (0,0):
                     page.locator('[data-action="sim-choice"]').nth(choice).click()
                 expect(page.locator('[data-sim-result][data-review-kind="comments"]')).to_contain_text("Рекомендации")
@@ -668,7 +671,7 @@ def run():
                 page.evaluate("chapter=0;caseId=0;selected=4;go('exercise')")
                 own = page.locator('[data-own-key="case:0-0"]')
                 expect(own).to_be_visible()
-                expect(own).to_have_attribute("placeholder", "Напиши свой вариант")
+                expect(own).to_have_attribute("placeholder", "Если хотите получить авторский разбор - напишите свой ответ здесь")
                 own.fill("Учебный собственный ответ")
                 assert stored()["drafts"]["own:case:0-0"]["text"] == "Учебный собственный ответ"
                 assert stored()["drafts"]["case:0-0"]["choice"] == -1

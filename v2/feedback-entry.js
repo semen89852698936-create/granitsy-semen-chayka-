@@ -2,6 +2,7 @@
 "use strict";
 const allowed=/^(?:(?:case|follow|task):(?:[0-9]|1[01])-[0-9]|survey:(?:[0-9]|[12][0-9])|map:[0-7]|guide:[0-2]:[0-7])$/;
 function source(field){
+  if(field.id==="sim-own"&&/^sim:(?:[0-9]|1[01])-[0-9]:(?:0:start|[12]:(?:-1|[0-4]))$/.test(field.dataset.feedbackSource||""))return field.dataset.feedbackSource;
   if(field.id==="dialogue-own")return "dialogue:"+chapter+":"+(Number(dialogueState(chapter).step)||0);
   if(/^map-[0-7]$/.test(field.id))return "map-field:"+field.id.slice(4);
   if(/^guide-[0-5]$/.test(field.id))return "guide-field:"+mode+":"+field.id.slice(6);
@@ -10,7 +11,7 @@ function source(field){
   return null;
 }
 function add(){
-  for(const field of document.querySelectorAll("textarea[data-own-key],#dialogue-own,textarea[id^=map-],textarea[id^=guide-]")){
+  for(const field of document.querySelectorAll("textarea[data-own-key],#dialogue-own,#sim-own,textarea[id^=map-],textarea[id^=guide-]")){
     const key=source(field);if(!key||field.dataset.feedbackAttached)continue;
     field.dataset.feedbackAttached="1";
     const b=document.createElement("button");b.type="button";b.className="btn";b.textContent="Получить разбор от автора курса";
