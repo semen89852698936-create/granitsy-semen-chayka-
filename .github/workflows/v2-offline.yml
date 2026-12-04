@@ -20,6 +20,7 @@ jobs:
       - name: Verify Python and offline V2 API
         run: |
           python3 -m compileall -q app.py v2_trainer.py tests/test_v2_trainer.py
+          python3 -m unittest discover -s tests -p 'test_paid_access.py' -v
           python3 -m unittest discover -s tests -p 'test_v2_trainer.py' -v
           python3 -m unittest discover -s tests -p 'test_v2_feedback_lifecycle.py' -v
           python3 -m unittest discover -s tests -p 'test_v2_feedback_store.py' -v

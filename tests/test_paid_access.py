@@ -1,5 +1,6 @@
 """Paid course smoke and security tests. No external payment or mail APIs called."""
 import os
+from decimal import Decimal
 import re
 import tempfile
 import unittest
@@ -16,6 +17,8 @@ class PaidCourseTests(unittest.TestCase):
         self.temp = tempfile.TemporaryDirectory()
         self.vars = patch.dict(os.environ, {
             'PAYWALL_ENABLED': '1',
+            'V2_CHECKOUT_ENABLED': '0',
+            'V2_REVIEW_QUOTA_ENABLED': '0',
             'DATABASE_URL': 'sqlite:///' + str(Path(self.temp.name) / 'paid.sqlite'),
             'PAID_ACCESS_SECRET': 'a' * 64,
             'PRODAMUS_FORM_URL': 'https://testmerchant.payform.ru/',
@@ -187,6 +190,58 @@ class PaidCourseTests(unittest.TestCase):
             r = self.client.post('/api/access/request-code', json={'email': email})
             self.assertEqual(r.status_code, 200)
             self.assertIn('Если', r.json['message'])
+
+    def test_v2_checkout_is_disabled_and_no_return_grant(self):
+        r = self.client.post('/api/v2/checkout', json={'email':'student@example.com','agreed':True,'plan':'basic'})
+        self.assertEqual(r.status_code, 503)
+        self.assertIsNone(paid.verified_review_order('student@example.com'))
+        self.assertEqual(self.client.get('/v2/payment/return').status_code, 303)
+        self.assertFalse(paid.account_status('student@example.com')['active'])
+
+    def test_v2_signed_plans_and_no_legacy_ai_credits(self):
+        import v2_feedback_routes as feedback
+        with patch.dict(os.environ, {'V2_CHECKOUT_ENABLED':'1','V2_REVIEW_QUOTA_ENABLED':'1'}), patch.object(feedback,'settings',return_value=('synthetic',)), patch.object(feedback,'review_mail_ready',return_value=True):
+            for i, (plan, price, quota) in enumerate((('basic','990.00',20),('extended','1990.00',50),('maximum','2990.00',100))):
+                email = f'student{i}@example.com'
+                extra = {'REMOTE_ADDR':f'192.0.2.{i+1}'}
+                payload = {'email':email,'agreed':True,'plan':plan}
+                def checkout(body):
+                    return self.client.post('/api/v2/checkout',json=body,environ_overrides=extra)
+                self.assertEqual(checkout({**payload,'price':1}).status_code,400)
+                self.assertEqual(checkout({**payload,'plan':'bad'}).status_code,400)
+                self.assertEqual(checkout({**payload,'agreed':False}).status_code,400)
+                first = checkout(payload)
+                self.assertEqual(first.status_code,200,first.get_data(as_text=True))
+                order = first.json['order_ref']
+                params = parse_qs(urlsplit(first.json['url']).query)
+                self.assertEqual(params['products[0][price]'],[price])
+                self.assertIn(str(quota),params['products[0][name]'][0])
+                self.assertEqual(checkout(payload).json['order_ref'],order)
+                other = 'maximum' if plan != 'maximum' else 'basic'
+                self.assertEqual(checkout({**payload,'plan':other}).status_code,409)
+                self.assertIsNone(paid.verified_review_order(email))
+                self.assertFalse(paid.account_status(email)['active'])
+                flat = self._webhook_form(order,sum=price,email=email)
+                flat['order_id'] = f'provider-v2-{i}'
+                self.assertEqual(self.client.post('/api/prodamus/webhook',data=flat).status_code,403)
+                self.assertEqual(self._post_signed({**flat,'sum':'399.00'}).status_code,403)
+                self.assertEqual(self._post_signed({**flat,'customer_email':'other@example.com'}).status_code,403)
+                self.assertEqual(self._post_signed({**flat,'order_id':''}).status_code,403)
+                self.assertEqual(self._post_signed({**flat,'payment_status':'failed'}).status_code,200)
+                self.assertIsNone(paid.verified_review_order(email))
+                self.assertEqual(self._post_signed(flat).status_code,200)
+                self.assertEqual(self._post_signed(flat).status_code,200)
+                self.assertEqual(self._post_signed({**flat,'order_id':'different'}).status_code,403)
+                self.assertEqual(paid.verified_review_order(email),(order,int(Decimal(price)*100)))
+                self.assertTrue(paid.account_status(email)['lifetime_access'])
+                self.assertEqual(paid.account_status(email)['total_remaining'],0)
+                self.assertEqual(checkout(payload).status_code,409)
+            self.assertEqual(self.client.post('/api/checkout',json={'email':'other@example.com','agreed':True}).status_code,409)
+
+    def test_v2_checkout_requires_review_delivery(self):
+        import v2_feedback_routes as feedback
+        with patch.dict(os.environ, {'V2_CHECKOUT_ENABLED':'1','V2_REVIEW_QUOTA_ENABLED':'1'}), patch.object(feedback,'settings',return_value=None):
+            self.assertEqual(self.client.post('/api/v2/checkout',json={'email':'student@example.com','agreed':True,'plan':'basic'}).status_code,503)
 
     def test_cannot_checkout_without_consent(self):
         result = self.client.post('/api/checkout', json={'email': 'student@example.com', 'agreed': False})

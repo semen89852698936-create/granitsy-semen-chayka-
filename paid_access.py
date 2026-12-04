@@ -21,8 +21,10 @@ from urllib.request import Request, urlopen
 
 from sqlalchemy import BigInteger, Column, Integer, String, create_engine, select
 from sqlalchemy.orm import Session, declarative_base
+from sqlalchemy.exc import IntegrityError
 
 PRICE = Decimal("399.00")
+V2_REVIEW_PLANS = {"basic": (99000, 20), "extended": (199000, 50), "maximum": (299000, 100)}
 # An explicit lifetime entitlement marker in the existing BigInteger column.
 # This avoids database migrations and preserves already-created account records.
 # Login sessions still expire after 30 days, but can be renewed free of charge.
@@ -60,6 +62,17 @@ class Order(Base):
     paid_at = Column(BigInteger, nullable=True)
 
 
+class V2InitialOrder(Base):
+    """One initial V2 purchase per normalized email, including concurrent checkouts."""
+    __tablename__ = "course_v2_initial_orders"
+    email = Column(String(254), primary_key=True)
+    order_ref = Column(String(64), nullable=False, unique=True)
+
+
+class InitialOrderConflict(ValueError):
+    pass
+
+
 class RateBucket(Base):
     __tablename__ = "course_rate_buckets"
     bucket_key = Column(String(64), primary_key=True)
@@ -86,6 +99,10 @@ class AccessSession(Base):
 
 def enabled() -> bool:
     return os.getenv("PAYWALL_ENABLED", "").lower() in ("1", "true", "yes")
+
+
+def v2_checkout_enabled() -> bool:
+    return os.getenv("V2_CHECKOUT_ENABLED") == "1" and os.getenv("V2_REVIEW_QUOTA_ENABLED") == "1"
 
 
 def configured() -> bool:
@@ -131,13 +148,16 @@ def normalize_email(raw) -> str:
 def verified_review_order(email: str):
     """Read only payment-confirmed initial orders; never use browser input or old AI orders."""
     with Session(database()) as db:
-        orders = db.execute(select(Order).where(
-            Order.email == normalize_email(email), Order.status == "paid",
-            Order.paid_at.is_not(None), Order.price_kopecks.in_((99000, 199000, 299000))
-        ).limit(2)).scalars().all()
-        if len(orders) != 1:
+        normalized = normalize_email(email)
+        initial = db.get(V2InitialOrder, normalized)
+        if initial is None:
             return None
-        return orders[0].order_ref, orders[0].price_kopecks
+        order = db.get(Order, initial.order_ref)
+        if (order is None or order.email != normalized or order.status != "paid"
+                or order.paid_at is None or not order.provider_order_id
+                or order.price_kopecks not in {p[0] for p in V2_REVIEW_PLANS.values()}):
+            return None
+        return order.order_ref, order.price_kopecks
 
 
 def token_hash(token: str) -> str:
@@ -400,7 +420,35 @@ def _nested_form(flat: dict) -> dict:
     return result
 
 
-def make_checkout(email: str) -> tuple[str, str]:
+def _initial_v2_order(email: str, price: int, now: int) -> str:
+    def existing(db, row):
+        order = db.get(Order, row.order_ref)
+        if order is None or order.email != email:
+            raise RuntimeError("Initial order mapping inconsistent")
+        if order.status != "pending" or order.price_kopecks != price:
+            raise InitialOrderConflict("Уже есть заказ на курс. Обратись в поддержку.")
+        return order.order_ref
+
+    try:
+        with Session(database()) as db, db.begin():
+            row = db.get(V2InitialOrder, email)
+            if row is not None:
+                return existing(db, row)
+            ref = "chayka-v2-" + secrets.token_hex(16)
+            db.add(Order(order_ref=ref, email=email, price_kopecks=price,
+                         status="pending", created_at=now))
+            db.add(V2InitialOrder(email=email, order_ref=ref))
+            return ref
+    except IntegrityError:
+        # A concurrent request may have won the unique-email insert.
+        with Session(database()) as db:
+            row = db.get(V2InitialOrder, email)
+            if row is None:
+                raise
+            return existing(db, row)
+
+
+def make_checkout(email: str, *, plan: str | None = None) -> tuple[str, str]:
     """Create an unpaid order and signed HTTPS Prodamus payment URL."""
     email = normalize_email(email)
     raw_url = os.environ["PRODAMUS_FORM_URL"].strip()
@@ -411,21 +459,33 @@ def make_checkout(email: str) -> tuple[str, str]:
     sys_code = os.environ["PRODAMUS_SYS"].strip()
     if not secret or not sys_code:
         raise RuntimeError("Missing Prodamus settings")
-    order_ref = "chayka-" + secrets.token_hex(16)
+    if plan is not None:
+        if not v2_checkout_enabled() or not isinstance(plan, str) or plan not in V2_REVIEW_PLANS:
+            raise ValueError("Недоступный тариф.")
+        price, reviews = V2_REVIEW_PLANS[plan]
+        product_name = f"Быть собой. И оставаться с другими. Авторских разборов: {reviews}"
+    else:
+        price, product_name = 39900, "Личные границы. Интерактивный курс"
+    price_text = f"{Decimal(price) / 100:.2f}"
     base = os.environ.get("COURSE_PUBLIC_URL", "https://granitsy-semen-chayka.vercel.app").rstrip("/")
     if not base.startswith("https://") or "/" in base[8:]:
         raise RuntimeError("Invalid public URL")
     now = int(time.time())
-    with Session(database()) as db, db.begin():
-        db.add(Order(order_ref=order_ref, email=email, price_kopecks=39900,
-                     status="pending", created_at=now))
+    if plan is not None:
+        order_ref = _initial_v2_order(email, price, now)
+    else:
+        order_ref = "chayka-" + secrets.token_hex(16)
+        with Session(database()) as db, db.begin():
+            db.add(Order(order_ref=order_ref, email=email, price_kopecks=price,
+                         status="pending", created_at=now))
+    return_path = "/v2/payment/return" if plan is not None else "/payment/return"
     data = {
         "do": "pay", "sys": sys_code, "order_id": order_ref,
         "customer_email": email, "npd_income_type": "FROM_INDIVIDUAL",
-        "products": [{"name": "Личные границы. Интерактивный курс", "price": "399.00",
+        "products": [{"name": product_name, "price": price_text,
                       "quantity": "1", "type": "course"}],
-        "urlReturn": base + "/payment/return",
-        "urlSuccess": base + "/payment/return",
+        "urlReturn": base + return_path,
+        "urlSuccess": base + return_path,
         "urlNotification": base + "/api/prodamus/webhook",
     }
     data["signature"] = prodamus_signature(data, secret)
@@ -456,7 +516,7 @@ def accept_prodamus_webhook(flat: dict, signature: str) -> bool:
         return False
     try:
         received = Decimal(flat.get("sum", ""))
-        if not received.is_finite() or received != PRICE:
+        if not received.is_finite() or received <= 0:
             return False
         email = normalize_email(flat.get("customer_email", ""))
     except (InvalidOperation, ValueError):
@@ -464,10 +524,20 @@ def accept_prodamus_webhook(flat: dict, signature: str) -> bool:
     now = int(time.time())
     with Session(database()) as db, db.begin():
         order = db.get(Order, order_ref, with_for_update=True)
-        if order is None or order.email != email or order.price_kopecks != 39900:
+        if order is None or order.email != email or received != Decimal(order.price_kopecks) / 100:
+            return False
+        is_v2 = order.order_ref.startswith("chayka-v2-")
+        provider_id = str(flat.get("order_id", ""))
+        if is_v2:
+            mapping = db.get(V2InitialOrder, email)
+            if (mapping is None or mapping.order_ref != order.order_ref
+                    or order.price_kopecks not in {p[0] for p in V2_REVIEW_PLANS.values()}
+                    or not provider_id.strip() or len(provider_id) > 100):
+                return False
+        elif order.price_kopecks != 39900:
             return False
         if order.status == "paid":
-            return True  # Duplicate webhook: idempotent.
+            return not is_v2 or order.provider_order_id == provider_id
         if order.status != "pending":
             return False
         order.status = "paid"
@@ -476,10 +546,10 @@ def accept_prodamus_webhook(flat: dict, signature: str) -> bool:
         account = db.get(Account, email, with_for_update=True)
         if account is None:
             account = Account(email=email, paid_until=LIFETIME_UNTIL,
-                              remaining_turns=TOTAL_TURNS, daily_day="", daily_count=0)
+                              remaining_turns=0 if is_v2 else TOTAL_TURNS, daily_day="", daily_count=0)
             db.add(account)
         else:
-            # A second purchase adds another 90 AI replies; materials remain lifetime.
             account.paid_until = LIFETIME_UNTIL
-            account.remaining_turns += TOTAL_TURNS
+            if not is_v2:
+                account.remaining_turns += TOTAL_TURNS
     return True

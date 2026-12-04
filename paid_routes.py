@@ -72,6 +72,8 @@ def access_status():
 
 @bp.post("/api/checkout")
 def checkout():
+    if paid.v2_checkout_enabled():
+        return _reply({"error": "Выбери актуальный тариф курса."}, 409)
     if not _active():
         return _reply({"error": "Оплата ещё не подключена. Деньги не списываются."}, 503)
     if not _same_origin():
@@ -90,6 +92,40 @@ def checkout():
     except Exception:
         # No secret information or provider details are sent to the browser.
         return _reply({"error": "Оформление временно недоступно. Оплата не начата."}, 503)
+
+
+@bp.post("/api/v2/checkout")
+def checkout_v2():
+    if not _active() or not paid.v2_checkout_enabled():
+        return _reply({"error": "Оплата пока не подключена."}, 503)
+    if not _same_origin():
+        return _reply({"error": "Недопустимый источник запроса."}, 403)
+    from v2_feedback_routes import settings, review_mail_ready
+    if settings() is None or not review_mail_ready():
+        return _reply({"error": "Индивидуальные разборы пока не подключены."}, 503)
+    limited = _limit("v2-checkout", 8)
+    if limited is not None:
+        return limited
+    try:
+        data = _email_body()
+        if set(data) != {"email", "agreed", "plan"} or data.get("agreed") is not True:
+            raise ValueError("Consent and plan required")
+        plan = data.get("plan")
+        if not isinstance(plan, str) or plan not in paid.V2_REVIEW_PLANS:
+            raise ValueError("Unknown plan")
+        url, reference = paid.make_checkout(data.get("email"), plan=plan)
+        return _reply({"url": url, "order_ref": reference})
+    except paid.InitialOrderConflict:
+        return _reply({"error": "Уже есть заказ на курс. Обратись в поддержку."}, 409)
+    except (ValueError, TypeError):
+        return _reply({"error": "Проверь тариф, почту и согласие с условиями."}, 400)
+    except Exception:
+        return _reply({"error": "Оформление временно недоступно. Оплата не начата."}, 503)
+
+
+@bp.get("/v2/payment/return")
+def payment_return_v2():
+    return redirect("/v2/plans?payment=return", code=303)
 
 
 @bp.post("/api/access/request-code")
