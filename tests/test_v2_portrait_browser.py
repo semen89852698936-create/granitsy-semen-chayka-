@@ -105,6 +105,9 @@ def run():
                 assert page.evaluate("view === 'route'")
                 nav("О курсе")
                 expect(page.locator("#app")).not_to_contain_text("30-дневный практикум")
+                # Preserve the exact course overview approved by the author.
+                overview = page.locator("#app h2").filter(has_text="Что входит в курс").locator("xpath=following-sibling::p[1]")
+                expect(overview).to_have_text("12 кратких оригинальных глав, 120 ситуаций с 600 комментариями, 120 практических упражнений (48 базовых и 72 углублённых) с конкретными действиями и самопроверкой, 30 вопросов самонаблюдения. Тренажёр включает самостоятельный разбор своих ситуаций, подготовку разговора и анализ его последствий.")
                 page.reload()
                 # Shared page navigation: no history on the initial home screen.
                 back = page.locator("#page-back")
