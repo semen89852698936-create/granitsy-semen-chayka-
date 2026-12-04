@@ -18,6 +18,16 @@ class V2Test(unittest.TestCase):
         self.base = dict(mode="partner", case_id="0-0", message="Мне нужно время подумать.", consent=True, history=[], priority="Ясность")
     def call(self, **kw):
         return self.client.post("/api/v2/chat", json={**self.base, **kw})
+    def test_course_plan_preview(self):
+        page = self.client.get("/v2/plans")
+        self.assertEqual(page.status_code, 200)
+        html = page.get_data(as_text=True)
+        for price in ("990 ₽", "1 990 ₽", "2 990 ₽"):
+            self.assertIn(price, html)
+        self.assertNotIn("399 ₽", html)
+        self.assertEqual(html.count('type="button" disabled'), 3)
+        self.assertEqual(self.client.get("/v2/review-quota.js").status_code, 200)
+
     def test_data_and_routes(self):
         self.assertEqual(len(v2.scenarios()), 120)
         cases = v2.scenarios()

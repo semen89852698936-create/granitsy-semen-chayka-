@@ -322,7 +322,7 @@
       '<section class="section"><h2>Учебные ситуации</h2><p>Все 120 ранее подготовленных историй и их разборы доступны отдельно. Диалоговые тренировки подготовлены для '+scenarios.length+' из них.</p>'+button("Открыть учебные ситуации","go",'data-v="catalog"',"secondary")+'</section>';
   }
   practice=landing;
-  modeView=function(){return mode===1?landing():priorMode()};
+  modeView=function(){return priorMode()};
   // Individually written whole-conversation reviews, keyed by zero-based choices in chronological order.
   const authoredReviews={
   "7-0": {

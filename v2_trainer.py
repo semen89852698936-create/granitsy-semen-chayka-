@@ -107,6 +107,17 @@ def author_intro(chapter=None):
     res.headers["X-Robots-Tag"] = "noindex, nofollow"
     return res
 
+@bp.get("/v2/plans")
+def course_plans():
+    res = send_file(ROOT / "plans.html", mimetype="text/html")
+    res.headers["Cache-Control"] = "no-store"
+    res.headers["X-Robots-Tag"] = "noindex, nofollow"
+    return res
+
+@bp.get("/v2/review-quota.js")
+def review_quota_script():
+    return send_file(ROOT / "review-quota.js", mimetype="application/javascript")
+
 @bp.get("/v2/client.js")
 def client():
     return send_file(ROOT / "client.js", mimetype="application/javascript")

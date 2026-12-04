@@ -60,6 +60,18 @@ class FeedbackTests(unittest.TestCase):
             self.assertIn(flag, r.headers["Set-Cookie"])
         return r
 
+    def test_gated_review_quota_from_verified_order(self):
+        with patch.object(api, "quota_enabled", return_value=True), patch.object(api.paid, "verified_review_order", return_value=None) as order:
+            self.assertFalse(self.call("GET", "/status").json["review_quota"]["initialized"])
+            self.assertEqual(self.call("POST", "/requests", self.data).status_code, 409)
+            order.return_value = ("synthetic-confirmed-order", 99000)
+            self.assertEqual(self.call("GET", "/status").json["review_quota"]["remaining"], 20)
+            self.assertEqual(self.call("POST", "/requests", {**self.data, "consent": False}).status_code, 400)
+            self.assertEqual(self.call("GET", "/status").json["review_quota"]["remaining"], 20)
+            id = self.create()
+            self.assertEqual(self.call("POST", "/requests", self.data).json["id"], id)
+            self.assertEqual(self.call("GET", "/status").json["review_quota"]["remaining"], 19)
+
     def test_isolation_and_consent(self):
         self.assertEqual(self.call("POST", "/requests", {**self.data,"consent":False}).status_code, 400)
         self.assertEqual(self.call("POST", "/requests", {**self.data,"policy_version":"wrong"}).status_code, 400)

@@ -15,7 +15,7 @@ from flask import send_file, redirect
 from werkzeug.security import check_password_hash
 from cryptography.fernet import Fernet
 import paid_access as paid
-from v2_feedback_store import Store, Conflict
+from v2_feedback_store import Store, Conflict, Limit
 import v2_feedback_ai as review_ai
 from v2_consultation import Consultations
 from v2_consultation_mail import ready as consultation_mail_ready
@@ -153,6 +153,8 @@ def guarded(role):
                 else:
                     actor = None
                 return fn(db, cfg, ts, actor, *args, **kwargs)
+            except Limit:
+                return reply({"error": "Авторские разборы исчерпаны или пакет ещё не подтверждён."}, 409)
             except Conflict:
                 return reply({"error": "Обращение уже изменено или идентификатор использован."}, 409)
             except (ValueError, TypeError):
@@ -164,11 +166,27 @@ def guarded(role):
     return decorate
 
 
+def quota_enabled():
+    return os.getenv("V2_REVIEW_QUOTA_ENABLED") == "1"
+
+
+def participant_quota(db, actor):
+    # Idempotent lazy grant from the separate trusted payment database.
+    q = db.review_quota(actor)
+    if q["initialized"]:
+        return q
+    email = paid.session_email(request.cookies.get(paid.COOKIE_NAME, ""))
+    if not email or db.owner(email) != actor:
+        return q
+    order = paid.verified_review_order(email)
+    return db.grant_initial_review_quota(actor, *order) if order else q
+
+
 @bp.get("/status")
 @guarded("participant")
 def status(db, cfg, ts, actor):
     return reply({"available": True, "consultations": consultation_mail_ready(), "policy_version": cfg[4], "retention_days": cfg[5]//86400,
-                  "privacy_url": os.getenv("V2_FEEDBACK_PRIVACY_URL", ""), "safety": SAFETY, "external_ai": review_ai.ready(), "review_mail": review_mail_ready()})
+                  "privacy_url": os.getenv("V2_FEEDBACK_PRIVACY_URL", ""), "safety": SAFETY, "external_ai": review_ai.ready(), "review_mail": review_mail_ready(), "review_quota": participant_quota(db, actor) if quota_enabled() else None})
 
 
 @bp.post("/requests")
@@ -197,7 +215,10 @@ def create(db, cfg, ts, actor):
     email = paid.session_email(request.cookies.get(paid.COOKIE_NAME, "")) if review_mail_ready() else None
     if review_mail_ready() and not email:
         return reply({"error": "Войди в свой аккаунт."}, 401)
-    result, created = db.create(actor, d["request_id"], d["source"], answer.strip(), ts, cfg[5], cfg[4], True, ai_consent=ai_consent, email=email)
+    enforce = quota_enabled()
+    if enforce:
+        participant_quota(db, actor)
+    result, created = db.create(actor, d["request_id"], d["source"], answer.strip(), ts, cfg[5], cfg[4], True, ai_consent=ai_consent, email=email, enforce_review_quota=enforce)
     return reply(result, 201 if created else 200)
 
 

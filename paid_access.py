@@ -128,6 +128,18 @@ def normalize_email(raw) -> str:
     return email
 
 
+def verified_review_order(email: str):
+    """Read only payment-confirmed initial orders; never use browser input or old AI orders."""
+    with Session(database()) as db:
+        orders = db.execute(select(Order).where(
+            Order.email == normalize_email(email), Order.status == "paid",
+            Order.paid_at.is_not(None), Order.price_kopecks.in_((99000, 199000, 299000))
+        ).limit(2)).scalars().all()
+        if len(orders) != 1:
+            return None
+        return orders[0].order_ref, orders[0].price_kopecks
+
+
 def token_hash(token: str) -> str:
     return hashlib.sha256(token.encode("utf-8")).hexdigest()
 
