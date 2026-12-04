@@ -171,7 +171,8 @@ def run():
                         page.locator('[data-action="sim-choice"]').nth(round_index).click()
                         expect(page.locator("[data-sim-history] .dialogue")).to_have_count(round_index + 1)
                     expect(page.locator("[data-sim-result]")).to_contain_text("Разбор всей беседы")
-                    assert page.evaluate("(id) => state.analysisLog.filter(x => x.key === 'simulator:' + id).length", scenario_id) == 1
+                    assert page.evaluate("(id) => state.analysisLog.filter(x => x.key === 'simulator:' + id).length", scenario_id) == 0
+                    assert page.evaluate("(id) => !('simulator:' + id in state.drafts)", scenario_id)
                     nav("Тренажёр")
                 assert page.locator("#guide-work").count() == 0
                 page.locator('[data-action="sim-open"][data-sim="0-0"]').click()
@@ -190,24 +191,51 @@ def run():
                 expect(summary).to_contain_text("Сестра всё ещё хотела бы большего")
                 expect(summary).not_to_contain_text("стратегия менялась")
                 expect(summary).to_contain_text("Как поступить иначе")
-                assert page.evaluate("state.analysisLog.filter(x=>x.key==='simulator:0-0').length") == 1
-                assert page.evaluate("state.analysisLog.find(x=>x.key==='simulator:0-0').answers.length") == 7
+                assert page.evaluate("!state.analysisLog.some(x=>x.key.startsWith('simulator:'))")
+                assert page.evaluate("!Object.keys(state.drafts).some(k=>k.startsWith('simulator:'))")
                 page.reload()
                 nav("Тренажёр")
                 page.locator('[data-action="sim-open"][data-sim="0-0"]').click()
-                expect(summary).to_contain_text("Разбор всей беседы")
+                expect(page.locator('[data-sim-round="0"]')).to_be_visible()
+                expect(summary).to_have_count(0)
                 nav("Тренажёр")
                 page.locator('[data-action="sim-open"][data-sim="5-1"]').click()
                 page.locator("#sim-own").fill("Собственная учебная реплика")
+                assert page.evaluate("!JSON.stringify(localStorage).includes('Собственная учебная реплика')")
                 page.locator('[data-action="sim-own"]').click()
                 expect(page.locator("[data-sim-history]")).to_contain_text("Собственная учебная реплика")
                 page.locator('[data-action="sim-choice"]').first.click()
                 page.locator('[data-action="sim-choice"]').first.click()
-                expect(summary).to_contain_text("Их смысл здесь пока не разбирается")
+                expect(summary).to_contain_text("Как поступить иначе")
+                expect(summary).not_to_contain_text("Их смысл здесь пока не разбирается")
+                expect(summary).not_to_contain_text("Разговор сохранён")
+                assert page.evaluate("!JSON.stringify(state).includes('Собственная учебная реплика')")
+                assert page.evaluate("!JSON.stringify(localStorage).includes('Собственная учебная реплика')")
+                nav("Дневник")
+                expect(page.locator("#app")).not_to_contain_text("Собственная учебная реплика")
+                nav("Тренажёр")
+                page.locator('[data-action="sim-open"][data-sim="5-1"]').click()
+                expect(page.locator('[data-sim-round="0"]')).to_be_visible()
+                expect(page.locator("#sim-own")).to_have_value("")
                 nav("Тренажёр")
                 page.locator('[data-action="sim-open"][data-sim="1-1"]').click()
                 page.locator('[data-action="sim-choice"]').first.click()
                 expect(page.locator("[data-sim-history]")).to_contain_text("разрешение")
+                nav("Тренажёр")
+                page.locator('[data-action="sim-open"][data-sim="1-1"]').click()
+                expect(page.locator('[data-sim-round="0"]')).to_be_visible()
+                # Legacy saved simulator records are removed without touching unrelated progress.
+                page.evaluate("""() => {
+                    state.drafts['simulator:0-0']={turns:[{text:'Старая реплика'}],own:'Старый черновик'};
+                    state.drafts['task:0-0']={choice:0};
+                    state.analysisLog.push({key:'simulator:0-0',answers:[{value:'Старая реплика'}]});
+                    save();
+                }""")
+                page.reload()
+                assert page.evaluate("!Object.keys(state.drafts).some(k=>k.startsWith('simulator:'))")
+                assert page.evaluate("!state.analysisLog.some(x=>x.key.startsWith('simulator:'))")
+                assert page.evaluate("state.drafts['task:0-0'].choice===0")
+                assert page.evaluate("!JSON.stringify(localStorage).includes('Старая реплика')")
                 assert not errors, errors
                 page.evaluate("localStorage.clear()")
                 page.reload()

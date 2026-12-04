@@ -303,14 +303,22 @@
     {"id":"11-9","opening":"За чашкой кофе друг спрашивает: «Ну что, полгода прошло. Ты теперь чаще говоришь «нет». А жить-то тебе стало лучше?».","rounds":[[["В некоторых разговорах мне стало гораздо легче. Но ведь по количеству сказанных «нет» не узнаешь, хорошо ли я живу.","Тогда вспомни не сами отказы, а то, что после них изменилось в твоей жизни.","Количество отказов показывает лишь часть поведения. Возможно, важнее, сколько решений ты теперь принимаешь добровольно и сколько времени остаётся на действительно нужные тебе дела.","Сравни несколько конкретных разговоров с тем, как прежде решал похожие вопросы.","clarify"],["Теперь я чаще решаю, чего мне действительно хочется. Правда, иногда мне не хватает общения. Хотелось бы не потерять одно ради другого.","С кем тебе сейчас хочется встретиться просто ради удовольствия от общения?","Самостоятельность и потребность в близости могут сосуществовать. Если общения стало меньше, стоит понять, какие именно контакты исчезли и какие хочется восстановить.","Выбери желанные отношения, в которых можешь проявить инициативу без отказа от собственных потребностей.","boundary"],["Раз мне всё ещё одиноко, значит, за эти полгода мне так и не удалось ничему полезному научиться.","Погоди. Одиночество может остаться, даже если ты стал лучше понимать собственные желания.","Ты оцениваешь весь опыт по одной трудности. Она заслуживает внимания, но не отменяет возможных изменений в других сферах жизни.","Отдельно оцени приобретённые навыки и причины одиночества. Если оно устойчиво мешает жить, обратись за профессиональной поддержкой.","yield"],["Теперь отлично вижу, сколько вокруг людей, которые привыкли жить за мой счёт.","А есть среди них те, с кем можно договариваться, если не принимать каждую просьбу за попытку использовать тебя?","Новый взгляд на отношения помогает замечать давление. Но если любое неудобство считать доказательством чужой корысти, можно потерять и вполне желанные контакты.","Различай конкретные случаи принуждения, обычные просьбы и взаимные обязательства, учитывая безопасность.","attack"],["Мне нужно вспомнить, зачем мне вообще понадобилось этим заниматься. Кажется, целью был совсем не рекорд по отказам.","Вот и полезно сравнить сегодняшнюю жизнь с тем, чего тебе хотелось в начале.","Ты возвращаешься к собственной цели вместо подсчёта упражнений. Это позволит заметить и полезные изменения, и то, что ещё требует внимания.","Назови прежнюю трудность и несколько фактических изменений, связанных именно с ней.","pause"]],[["Как понять, какие отношения мне хочется сохранить, а после каких встреч я каждый раз у меня совсем не остаётся сил?","Вспомни, что в них происходит. Иногда утомляет не сам человек, а то, что ты всё время берёшь на себя лишнее.","Усталость после общения может иметь разные причины. Она не доказывает автоматически, что собеседник нарушает твои границы.","Посмотри, можешь ли в этих отношениях отказаться, попросить о помощи и изменить неудобный формат общения.","clarify"],["Хочу позвать пару друзей на кофе. Не потому, что давно пора, а просто потому, что мне их не хватает.","Отлично. Напиши им, предложи день, а дальше пусть каждый решает по своим планам.","Инициатива тоже может быть проявлением самостоятельности. Ты выбираешь близость, не ожидая, что окружающие обязаны ответить взаимностью в удобный тебе срок.","Предложи конкретную встречу и спокойно оставь друзьям возможность отказаться или выбрать другое время.","boundary"],["Наверное, чтобы не чувствовать одиночества, опять начну соглашаться на всё, куда зовут.","Но ведь среди приглашений наверняка есть и те, на которые тебе действительно хочется ответить «да».","Стремление избавиться от одиночества может вернуть привычку подстраиваться под чужие планы. При этом постоянное присутствие среди людей ещё не гарантирует близости.","Выбирай встречи, которые тебе подходят, и проявляй собственную инициативу там, где хочешь общения.","yield"],["Буду ждать, кто сам мне напишет. Вот тогда и узнаю, кому важно со мной общаться.","А если кто-то из друзей сейчас тоже сидит дома и ждёт, когда напишешь ты?","Молчание можно принять за безразличие, хотя причины отсутствия инициативы неизвестны. Такая проверка не даёт надёжной картины отношений.","Свяжись с теми, кого хочешь увидеть, не устраивая скрытого испытания на преданность.","attack"],["Хочу отдельно подумать, с кем мы стали общаться чаще, с кем реже и почему так вышло.","Только не записывай всех в хорошие и плохие по одному последнему разговору.","Ты собираешь наблюдения о собственной жизни, не требуя немедленно определить судьбу каждого знакомства. Важно учитывать и обстоятельства других людей.","Вспомни реальные изменения в нескольких отношениях и отметь, какие из них устраивают тебя, а какие хочется пересмотреть.","pause"]],[["Если оставить на следующий месяц всего два навыка, по каким признакам их выбирать?","Я бы посмотрел, что сейчас мешает тебе больше всего и где можно сделать небольшой практический шаг.","Ты переходишь от завершения курса к самостоятельному выбору задач. Это полезнее попытки ежедневно тренировать всё, что узнал.","Выбери два конкретных действия, связанных с твоими нынешними трудностями, и оцени их по реальным разговорам.","clarify"],["Хочу яснее говорить о том, что мне нужно, и научиться спокойнее слышать чужое «нет».","Пожалуй, из этих двух вещей и складывается много обычных разговоров между близкими.","Ты учитываешь самостоятельность обеих сторон. Свобода собственного выбора становится устойчивее, когда не требует обязательного согласия другого человека.","На следующей неделе сформулируй одну прямую просьбу и заметь, как реагируешь на чужой обоснованный отказ.","boundary"],["Надо ещё полгода потренироваться, пока совсем не перестану ошибаться.","Если ждать такого момента, мы с тобой ещё долго будем пить кофе по случаю окончания очередного курса.","Ожидание безошибочности может превратить обучение в бесконечную отсрочку обычной жизни. Ошибки будут случаться, и умение их исправлять тоже относится к навыкам общения.","Продолжай посильную практику, замечая не только удачные решения, но и способы исправить неудачные.","yield"],["Если кто-нибудь снова скажет, что со мной трудно, просто перестану с ним общаться.","Иногда дистанция действительно нужна. Но по одной фразе ещё не ясно, о чём человек пытается сказать.","Ты вправе прекратить контакт, особенно если он небезопасен. Однако в обычных отношениях автоматический разрыв может лишить тебя возможности разобраться в справедливой обратной связи.","При безопасном общении сначала уточни конкретный повод замечания; решение о дистанции принимай с учётом всей ситуации.","attack"],["Если одиночество будет по-прежнему мешать жить, обращусь за помощью. А сейчас хочу увидеться с теми, кого мне действительно не хватает.","Тогда начни с одной встречи. А за поддержкой можешь обратиться и сейчас, если чувствуешь, что она нужна.","Ты не требуешь от курса решить все жизненные трудности. У тебя есть конкретный шаг к желанному общению и возможность получить дополнительную помощь.","Предложи встречу человеку, с которым хочешь общаться, и при сохраняющемся сильном одиночестве обратись к квалифицированному специалисту.","pause"]]],"own":["Какие изменения в качестве жизни ты действительно замечаешь?","Каких отношений и форм близости тебе хочется сейчас?","Какие два конкретных навыка ты продолжишь практиковать?"],"practice":"Подведи итог по собственным критериям: добровольность решений, ясность договорённостей, возможность сохранять близость и исправлять ошибки, безопасность. Выбери два небольших действия на следующий месяц и оцени их по фактам. Если конфликты или одиночество устойчиво мешают жизни, обратись за профессиональной поддержкой."}
   ];
   const byId=Object.fromEntries(scenarios.map(s=>[s.id,s]));
-  let active=null;
+  let active=null, turns=[];
   function material(s){const [i,j]=s.id.split("-").map(Number);return chapters[i].cases[j]}
-  function key(s){return "simulator:"+s.id}
-  function session(s){const v=draft(key(s));return {turns:Array.isArray(v.turns)?v.turns:[],own:typeof v.own==="string"?v.own:""}}
+  // Never persist simulator transcripts or free-text drafts. Remove legacy copies only.
+  const isSimulatorKey=k=>typeof k==="string"&&k.startsWith("simulator:");
+  let removed=false;
+  for(const k of Object.keys(state.drafts||{})){if(isSimulatorKey(k)){delete state.drafts[k];removed=true}}
+  if(Array.isArray(state.analysisLog)){
+    const kept=state.analysisLog.filter(x=>!isSimulatorKey(x?.key));
+    if(kept.length!==state.analysisLog.length){state.analysisLog=kept;removed=true}
+  }
+  if(removed)save();
+  function clearConversation(){active=null;turns=[];}
   const priorPractice=practice,priorMode=modeView,priorRender=render;
   function landing(){
     return title("Практика общения","Тренажёр","Вступи в разговор. Собеседник будет отвечать на выбранные тобой реплики, а в конце ты увидишь разбор всей беседы.")+
-      '<section class="section"><h2>Диалоговые тренировки</h2><div class="grid two">'+scenarios.map(s=>'<div class="card"><h3>'+esc(material(s).title)+'</h3><p>'+esc(material(s).scene)+'</p>'+button(session(s).turns.length?"Вернуться к разговору":"Начать разговор","sim-open",'data-sim="'+s.id+'"')+'</div>').join("")+'</div></section>'+
+      '<section class="section"><h2>Диалоговые тренировки</h2><div class="grid two">'+scenarios.map(s=>'<div class="card"><h3>'+esc(material(s).title)+'</h3><p>'+esc(material(s).scene)+'</p>'+button("Начать разговор","sim-open",'data-sim="'+s.id+'"')+'</div>').join("")+'</div></section>'+
       '<section class="section"><h2>Учебные ситуации</h2><p>Все 120 ранее подготовленных историй и их разборы доступны отдельно. Диалоговые тренировки подготовлены для '+scenarios.length+' из них.</p>'+button("Открыть учебные ситуации","go",'data-v="catalog"',"secondary")+'</section>';
   }
   practice=landing;
@@ -322,50 +330,49 @@
       const o=s.rounds[i][t.choice];
       if(o){comments.push(o[2]);steps.push(o[3])}
     });
-    if(turns.some(t=>t.choice===-1))comments.push("Твои собственные реплики остались в истории разговора. Их смысл здесь пока не разбирается: ответы собеседника были заранее написаны.");
-    if(!comments.length)comments.push("Разговор сохранён.");
     steps.push(s.practice);
     return {comments,steps};
   }
   function conversation(){
     const s=byId[active];if(!s)return landing();
-    const d=session(s),n=d.turns.length,done=n>=3;
-    const history='<div class="card" data-sim-history><div class="eyebrow">Собеседник</div><p>'+esc(s.opening)+'</p>'+d.turns.map(t=>'<div class="feedback"><strong>Ты</strong><p>'+esc(t.text)+'</p></div><div class="dialogue"><strong>Собеседник</strong><p>'+esc(t.reaction)+'</p></div>').join("")+'</div>';
+    const n=turns.length,done=n>=3;
+    const history='<div class="card" data-sim-history><div class="eyebrow">Собеседник</div><p>'+esc(s.opening)+'</p>'+turns.map(t=>'<div class="feedback"><strong>Ты</strong><p>'+esc(t.text)+'</p></div><div class="dialogue"><strong>Собеседник</strong><p>'+esc(t.reaction)+'</p></div>').join("")+'</div>';
     let body;
     if(done){
-      const r=result(s,d.turns);
-      body='<section class="section" data-sim-result><h2>Разбор всей беседы</h2><div class="feedback"><p>'+esc(r.comments[0])+'</p>'+r.comments.slice(1).map(x=>'<p>'+esc(x)+'</p>').join("")+'<h3>Как поступить иначе</h3>'+r.steps.map(x=>'<p>'+esc(x)+'</p>').join("")+'</div></section>';
+      const r=result(s,turns),heading=turns.some(t=>t.choice===-1)?"Рекомендации": "Разбор всей беседы";
+      body='<section class="section" data-sim-result><h2>'+heading+'</h2><div class="feedback">'+r.comments.map(x=>'<p>'+esc(x)+'</p>').join("")+'<h3>Как поступить иначе</h3>'+r.steps.map(x=>'<p>'+esc(x)+'</p>').join("")+'</div></section>';
     }else{
       body='<section class="section" data-sim-round="'+n+'"><h2>Что ты ответишь?</h2>'+s.rounds[n].map((o,i)=>button(esc(o[0]),"sim-choice",'data-sim-choice="'+i+'"',"option")).join("")+
-        '<label class="field" for="sim-own">Свой ответ</label><textarea id="sim-own" maxlength="2000" placeholder="Напиши свой вариант">'+esc(d.own)+'</textarea><p class="muted">Свой ответ можно включить в учебный диалог. Реакция будет условной, без смысловой оценки.</p>'+button("Отправить свою реплику","sim-own")+'<p data-sim-error role="status"></p></section>';
+        '<label class="field" for="sim-own">Свой ответ (без индивидуального разбора)</label><textarea id="sim-own" maxlength="2000" placeholder="Напиши свой вариант"></textarea>'+button("Отправить свою реплику","sim-own")+'<p data-sim-error role="status"></p></section>';
     }
     return '<button class="back" data-action="go" data-v="practice">← Тренажёр</button>'+title("Диалог · "+Math.min(n+1,3)+" из 3",esc(material(s).title),esc(material(s).scene))+history+body+
       '<div class="actions">'+button("Начать заново","sim-reset","","secondary")+'</div>';
   }
-  render=function(){priorRender();if(view==="simulator"){app.innerHTML=conversation();document.querySelector('.nav [data-v="practice"]')?.classList.add("active")}};
+  render=function(){
+    if(view!=="simulator")clearConversation();
+    else if(!active)view="practice";
+    priorRender();
+    if(view==="simulator"){app.innerHTML=conversation();document.querySelector('.nav [data-v="practice"]')?.classList.add("active")}
+  };
+  window.addEventListener("pagehide",clearConversation);
+  window.addEventListener("pageshow",e=>{if(e.persisted&&view==="simulator"){view="practice";render()}});
   function advance(choice){
     const s=byId[active];if(!s)return;
-    const d=session(s),n=d.turns.length;if(n>=3)return;
+    const n=turns.length;if(n>=3)return;
     const o=s.rounds[n][choice];
     const value=choice===-1?(document.getElementById("sim-own")?.value||"").trim():o?.[0];
     if(!value){const e=document.querySelector("[data-sim-error]");if(e)e.textContent="Напиши свою реплику.";return}
-    const turns=[...d.turns,{choice,text:value,reaction:choice===-1?s.own[n]:o[1]}];
-    setDraft(key(s),{turns,own:""});
-    if(turns.length===3){
-      const r=result(s,turns),answers=[{label:"Собеседник",value:s.opening},...turns.flatMap((t,i)=>[{label:"Твоя реплика "+(i+1),value:t.text},{label:"Собеседник",value:t.reaction}])];
-      recordAnalysis(key(s),"Диалог: "+material(s).title,answers,r.comments,r.steps);
-    }
+    turns.push({choice,text:value,reaction:choice===-1?s.own[n]:o[1]});
     render();document.querySelector("[data-sim-round], [data-sim-result]")?.scrollIntoView({block:"start"});
   }
-  document.addEventListener("input",e=>{if(view==="simulator"&&e.target.id==="sim-own"&&byId[active])setDraft(key(byId[active]),{own:e.target.value})});
   document.addEventListener("click",e=>{
     const b=e.target.closest("[data-action]");if(!b)return;
     const a=b.dataset.action;
-    if(a==="sim-open"&&byId[b.dataset.sim]){active=b.dataset.sim;go("simulator");return}
+    if(a==="sim-open"&&byId[b.dataset.sim]){clearConversation();active=b.dataset.sim;go("simulator");return}
     if(view!=="simulator"||!byId[active])return;
     if(a==="sim-choice"){const i=Number(b.dataset.simChoice);if(Number.isInteger(i)&&i>=0&&i<5)advance(i)}
     if(a==="sim-own")advance(-1);
-    if(a==="sim-reset"&&confirm("Начать этот диалог заново? Сохранённый разбор останется в дневнике.")){dropDraft(key(byId[active]));render();window.scrollTo(0,0)}
+    if(a==="sim-reset"&&confirm("Начать этот диалог заново?")){turns=[];render();window.scrollTo(0,0)}
   });
   render();
 })();
