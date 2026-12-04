@@ -712,6 +712,8 @@ def run():
                 expect(preview.locator('input[name="first_name"]')).to_have_attribute("required","")
                 expect(preview.locator('input[name="last_name"]')).to_have_attribute("required","")
                 expect(preview.locator('input[type="tel"]')).to_be_visible()
+                expect(preview.locator("[data-phone-prefix]")).to_have_text("+7")
+                expect(preview.locator('input[type="tel"]')).to_have_value("")
                 expect(preview.locator("select")).to_be_visible()
                 assert preview.locator("select option").evaluate_all("(options) => options.map(o => o.value)") == ["", "telegram", "whatsapp", "max"]
                 expect(preview.locator('textarea[name="reason"]')).to_be_visible()
@@ -733,13 +735,15 @@ def run():
                 expect(preview.get_by_role("button", name="Отправить заявку")).to_be_enabled()
                 preview.locator('input[name="first_name"]').fill("Тест")
                 preview.locator('input[name="last_name"]').fill("Примеров")
-                preview.locator('input[type="tel"]').fill("+10000000000")
+                preview.locator('input[type="tel"]').fill("+7 (000) 000-00-00")
+                expect(preview.locator('input[type="tel"]')).to_have_value("0000000000")
+                expect(preview.locator("[data-phone-prefix]")).to_have_text("+7")
                 preview.locator("select").select_option("telegram")
                 preview.locator('textarea[name="reason"]').fill("Учебный пример обращения")
                 preview.locator('input[type="checkbox"]').check()
                 preview.get_by_role("button", name="Отправить заявку").click()
                 expect(page.locator("#consult-status")).to_contain_text("Заявка отправлена")
-                assert sent == [{"first_name":"Тест","last_name":"Примеров","phone":"+10000000000","messenger":"telegram","reason":"Учебный пример обращения","consent":True}]
+                assert sent == [{"first_name":"Тест","last_name":"Примеров","phone":"+70000000000","messenger":"telegram","reason":"Учебный пример обращения","consent":True}]
                 page.unroute("**/api/v2/consultation-mail",mail_mock)
                 nav("Главная")
                 expect(consultation).to_have_count(1)
