@@ -33,7 +33,7 @@ def run():
                 page.goto(url)
                 def nav(name):
                     page.locator(".nav").get_by_role("button", name=name, exact=False).click()
-                    if name == "Мой портрет":
+                    if name == "Твой портрет":
                         legacy = page.locator("#legacy-boundaries")
                         if legacy.count() and legacy.get_attribute("open") is None:
                             legacy.locator("summary").first.click()
@@ -97,8 +97,11 @@ def run():
                 expect(life.locator("h2")).to_have_count(0)
                 expect(life_paragraphs).to_have_count(6)
                 expect(life_paragraphs.last).to_have_text("На курсе мы будем разбирать именно такие ситуации и пробовать другие способы общения.")
-                assert life.evaluate("(e) => e.getBoundingClientRect().width <= 520.5 && e.scrollWidth <= e.clientWidth+1")
-                assert life_paragraphs.evaluate_all("(els) => els.every(e => getComputedStyle(e).opacity === '1')")
+                assert life.evaluate("(e) => Math.abs(e.getBoundingClientRect().width-document.querySelector('.hero').getBoundingClientRect().width)<1 && e.scrollWidth <= e.clientWidth+1")
+                assert life_paragraphs.evaluate_all("(els) => els.every(e => e.getBoundingClientRect().height <= 2*parseFloat(getComputedStyle(e).lineHeight)+1)")
+                life.scroll_into_view_if_needed()
+                expect(life).to_have_class("section life-questions compact revealing")
+                assert life_paragraphs.evaluate_all("(els) => els.every(e => getComputedStyle(e).animationName.startsWith('life-question-instant'))")
                 page.emulate_media(reduced_motion="no-preference")
                 page.reload()
                 notice.scroll_into_view_if_needed()
@@ -106,11 +109,15 @@ def run():
                 expect(notice.locator(".course-intro-chars")).to_have_class("course-intro-chars typing finished", timeout=10000)
                 assert letters.evaluate_all("(els) => els.every(e => getComputedStyle(e).opacity === '1')")
                 life.scroll_into_view_if_needed()
-                expect(life).to_have_class("section life-questions revealing")
-                assert life_paragraphs.evaluate_all("(els) => els.map(e => parseFloat(getComputedStyle(e).animationDelay))") == [0, 2.4, 4.8, 7.2, 9.6, 12]
-                expect(life_paragraphs.first).to_have_css("opacity", "1")
-                expect(life_paragraphs.last).to_have_css("opacity", "1", timeout=15000)
-                assert life_paragraphs.evaluate_all("(els) => els.every(e => getComputedStyle(e).opacity === '1')")
+                expect(life).to_have_class("section life-questions compact revealing")
+                assert life_paragraphs.evaluate_all("(els) => els.map(e => parseFloat(getComputedStyle(e).animationDelay))") == [0, 4, 8, 12, 16, 20]
+                assert life.evaluate("(e) => Math.abs(e.getBoundingClientRect().width-document.querySelector('.hero').getBoundingClientRect().width)<1")
+                assert life_paragraphs.evaluate_all("(els) => els.every(e => e.getBoundingClientRect().height <= 2*parseFloat(getComputedStyle(e).lineHeight)+1)")
+                for index in range(6):
+                    life_paragraphs.evaluate_all("(els, time) => els.forEach(e => e.getAnimations().forEach(a => {a.pause(); a.currentTime=time}))", index*4000+1000)
+                    assert life_paragraphs.evaluate_all("(els) => els.map(e => Number(getComputedStyle(e).opacity))") == [int(j == index) for j in range(6)]
+                expect(page.locator('.nav [data-v="portrait"]')).to_contain_text("Твой портрет")
+                expect(page.locator('.nav [data-v="consultation"]')).to_contain_text("Он-лайн консультация")
                 page.reload()
                 # The author removed the 30-day checklist; the course and portrait remain.
                 expect(page.locator('.nav [data-v="days"]')).to_have_count(0)
@@ -343,7 +350,7 @@ def run():
                 expect(summary).not_to_contain_text("Разговор сохранён")
                 assert page.evaluate("!JSON.stringify(state).includes('Собственная учебная реплика')")
                 assert page.evaluate("!JSON.stringify(localStorage).includes('Собственная учебная реплика')")
-                nav("Мой портрет")
+                nav("Твой портрет")
                 expect(page.locator("#app")).not_to_contain_text("Собственная учебная реплика")
                 nav("Тренажёр")
                 open_sim("5-1")
@@ -371,14 +378,14 @@ def run():
                 assert not errors, errors
                 page.evaluate("localStorage.clear()")
                 page.reload()
-                nav("Мой портрет")
+                nav("Твой портрет")
                 report = page.locator("#cumulative-portrait")
                 expect(page.locator('[data-action="recommend"]')).to_have_count(0)
                 expect(page.locator("#app")).not_to_contain_text("Обновить мой психологический портрет")
                 def fresh():
                     page.evaluate("localStorage.clear()")
                     page.reload()
-                    nav("Мой портрет")
+                    nav("Твой портрет")
                 def answer(i, v):
                     page.locator(f'input[data-q="{i}"][value="{v}"]').check()
                     expect(page.locator(f'[data-survey-feedback="{i}"] .feedback')).to_be_visible()
@@ -395,7 +402,7 @@ def run():
                 expect(page.locator("#ipip-count")).to_have_text("Отвечено: 1 из 120")
                 assert page.evaluate("Object.keys(state.survey).length") == 0
                 page.reload()
-                nav("Мой портрет")
+                nav("Твой портрет")
                 expect(page.locator('input[data-ipip="0"][value="4"]')).to_be_checked()
                 # Neutral response produces exactly 50 on all five domains and 30 facets.
                 page.evaluate("""() => {
@@ -440,7 +447,7 @@ def run():
                 link = report.locator('[data-portrait-task="2-4"]').first
                 link.click()
                 expect(page.locator('[data-task-card="2-4"]')).to_have_attribute("open", "")
-                nav("Мой портрет")
+                nav("Твой портрет")
                 expect(report).to_contain_text("Согласие ради сохранения близости")
                 fit()
                 # 3. Repeated assessment; history preserved, no false clinical improvement.
@@ -451,10 +458,10 @@ def run():
                 expect(report).not_to_contain_text("Согласие ради сохранения близости")
                 assert len(stored()["analysisLog"]) == before + 3
                 nav("Главная")
-                nav("Мой портрет")
+                nav("Твой портрет")
                 assert len(stored()["analysisLog"]) == before + 3
                 page.reload()
-                nav("Мой портрет")
+                nav("Твой портрет")
                 expect(page.locator('input[data-q="6"][value="0"]')).to_be_checked()
                 expect(report).to_contain_text("Как меняются твои ответы")
                 assert page.locator('.nav [data-v="journal"]').count() == 0
@@ -659,7 +666,7 @@ def run():
                 page.locator('#follow-answer').fill("Собственное учебное наблюдение")
                 assert not page.evaluate("JSON.stringify(localStorage).includes('Собственное учебное наблюдение')")
                 assert not any(k.startswith(("case:", "follow:", "own:case:", "own:follow:")) for k in stored()["drafts"])
-                nav("Мой портрет")
+                nav("Твой портрет")
                 expect(report).not_to_contain_text("Собственное учебное наблюдение")
                 page.reload()
                 page.evaluate("chapter=0;caseId=0;selected=-1;go('exercise')")
@@ -681,14 +688,14 @@ def run():
                 page.locator('[data-dialogue-next]').click()
                 expect(page.locator('[data-dialogue-result]')).to_contain_text("Твой общий разбор")
                 expect(page.locator('[data-dialogue-result]')).not_to_contain_text("Разбор относится к выбранным готовым ответам.")
-                nav("Мой портрет")
+                nav("Твой портрет")
                 page.evaluate("chapter=1;go('lesson')")
                 page.locator('[data-dialogue-edit]').click()
                 page.locator('[data-dialogue-next]').click()
                 page.locator('[data-dialogue-choice]').nth(4).click()
                 expect(page.locator('[data-dialogue-result]')).to_contain_text("Сначала безопасность")
                 assert page.locator('[data-dialogue-task]').count() == 0
-                nav("Мой портрет")
+                nav("Твой портрет")
                 expect(report).not_to_contain_text("Условия выбора требуют внимания")
                 assert report.locator('[data-portrait-task]').count() == 0
                 page.reload()
@@ -704,7 +711,7 @@ def run():
                 assert page.locator("[data-case-feedback]").is_hidden()
                 page.locator('[data-action="option"]').first.click()
                 assert "own:case:0-0" not in stored()["drafts"]
-                nav("Мой портрет")
+                nav("Твой портрет")
                 assert page.locator('[data-own-key^="survey:"]').count() == 0
                 assert page.locator('[data-written-target^="map-"]').count() == 35
                 assert page.locator('input[name="map-q0"]').count() == 5
