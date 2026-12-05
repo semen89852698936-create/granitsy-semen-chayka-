@@ -63,7 +63,7 @@ def run():
                 expect(intro_audio).to_have_attribute("controlslist", "nodownload")
                 assert intro_audio.evaluate("(e) => e.controlsList.contains('nodownload')")
                 assert intro_audio.evaluate("(e) => e.controls && !e.autoplay && e.paused && e.getBoundingClientRect().right <= innerWidth")
-                intro_text = "Личные границы не для того, чтобы отгородиться от людей. Они помогают быть рядом, не теряя себя. Здесь можно учиться слышать свои желания, принимать чужие и разговаривать без необходимости побеждать."
+                intro_text = "Этот курс не пытается научить вас побеждать других людей. Он учит не проигрывать самому себе в отношениях с другими."
                 footer_notice = page.locator("#app .notice").filter(has_text="Самостоятельный курс: изучай главы, разбирай жизненные ситуации и практикуйся в жизни.")
                 expect(footer_notice.locator(".course-intro-chars")).to_have_count(0)
                 letters = notice.locator(".course-intro-chars > span")
@@ -199,6 +199,10 @@ def run():
                 expect(page.locator("#learning-cycle")).to_be_visible()
                 expect(page.locator("[data-life-questions]")).to_be_visible()
                 expect(page.locator("[data-author-bio]")).to_be_visible()
+                for selector in ("#learning-outcomes > .card", "[data-author-bio] > .card"):
+                    assert page.locator(selector).evaluate("(e) => Math.abs(e.getBoundingClientRect().width-document.querySelector('.hero').getBoundingClientRect().width)<1 && e.scrollWidth<=e.clientWidth+1")
+                expect(page.locator("#learning-outcomes li")).to_have_count(7)
+                expect(page.locator("#learning-outcomes ul")).to_have_css("column-count", "2" if width > 760 else "1")
                 expect(page.locator("[data-author-bio]")).to_contain_text("Радио- и телеведущий, режиссёр, педагог.")
                 expect(page.locator("[data-author-bio]")).to_contain_text("работает в разговорном жанре")
                 expect(page.locator("[data-author-bio]")).to_contain_text("ведущим программы «Живые»")
