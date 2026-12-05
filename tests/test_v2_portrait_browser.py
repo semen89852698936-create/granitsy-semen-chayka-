@@ -128,7 +128,7 @@ def run():
                 expect(page.locator('.nav [data-v="days"]')).to_have_count(0)
                 expect(page.locator("#app")).not_to_contain_text("дней практики")
                 page.evaluate("chapter=11;go('lesson')")
-                finish = page.get_by_role("button", name="Вернуться к моему пути", exact=True)
+                finish = page.get_by_role("button", name="Вернуться к твоему пути", exact=True)
                 expect(finish).to_be_visible()
                 expect(page.locator('#app [data-v="days"]')).to_have_count(0)
                 finish.click()
@@ -182,13 +182,13 @@ def run():
                 assert page.locator("[data-learning-phase] .chapter").count() == 12
                 # Home is the catalogue; My path is the participant's progress.
                 assert page.locator("[data-personal-progress]").count() == 0
-                nav("Мой путь")
+                nav("Твой путь")
                 expect(page.locator("[data-personal-progress]")).to_be_visible()
                 assert page.locator("[data-learning-phase]").count() == 0
                 assert page.locator("[data-chapter-status-list] .card").count() == 12
                 page.evaluate("chapter=2;go('lesson')")
                 page.reload()
-                nav("Мой путь")
+                nav("Твой путь")
                 expect(page.locator("[data-current-learning-step]")).to_have_count(0)
                 expect(page.locator("[data-chapter-status-list] h2")).to_have_text("Главы курса")
                 expect(page.get_by_role("button", name="Продолжить обучение", exact=True)).to_have_count(0)
@@ -660,7 +660,7 @@ def run():
                     page.locator('[data-action="option"]').nth(4).click()
                     assert page.locator('[data-case-feedback]').is_visible()
                     assert page.locator('[data-written-target="follow-answer"]').count() == 5
-                nav("Мой путь")
+                nav("Твой путь")
                 expect(page.get_by_text("Самоанализ завершён: 12/12", exact=True)).to_be_visible()
                 expect(page.locator("[data-route-tasks]")).to_have_text("1 / 120")
                 expect(page.locator("[data-current-learning-step]")).to_have_count(0)
