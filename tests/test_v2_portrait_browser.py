@@ -630,7 +630,10 @@ def run():
                 nav("Мой путь")
                 expect(page.get_by_text("Самоанализ завершён: 12/12", exact=True)).to_be_visible()
                 expect(page.locator("[data-route-tasks]")).to_have_text("1 / 120")
-                expect(page.locator("[data-current-learning-step]")).to_contain_text("Можно вернуться к практике")
+                expect(page.locator("[data-current-learning-step]")).to_have_count(0)
+                expect(page.locator("[data-chapter-status-list] h2")).to_have_text("Главы курса")
+                expect(page.locator("[data-chapter-status-list] .card")).to_have_count(12)
+                expect(page.get_by_role("button", name="Продолжить обучение", exact=True)).to_have_count(0)
                 assert page.locator("[data-learning-phase]").count() == 0
                 # Case completion retains a flag only, never the chosen answers or analyses.
                 page.evaluate("chapter=0;caseId=0;selected=-1;go('exercise')")
