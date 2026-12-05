@@ -192,7 +192,11 @@ def run():
                 for scenario_id in sorted(expected_sim_ids - {"0-0", "1-1", "5-1"}):
                     page.locator(f'[data-action="sim-open"][data-sim="{scenario_id}"]').click()
                     if scenario_id.startswith("10-"):
-                        expect(page.locator("[data-sim-history]")).to_contain_text("экстренные службы")
+                        opening = page.locator("[data-sim-history]")
+                        expect(opening).to_contain_text("Специалист:")
+                        expect(opening).not_to_contain_text("экстренные службы")
+                        expect(opening).not_to_contain_text("не продолжай тренажёр")
+                        expect(opening).not_to_contain_text("не проходи раунды")
                     for round_index in range(3):
                         expect(page.locator(f'[data-sim-round="{round_index}"]')).to_be_visible()
                         expect(page.locator('[data-action="sim-choice"]')).to_have_count(5)
