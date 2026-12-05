@@ -25,6 +25,7 @@ from v2_trainer import bp as v2_bp
 from v2_deepseek_review import bp as deepseek_review_bp
 from v2_feedback_routes import bp as feedback_bp, ui as feedback_ui
 from v2_consultation_mail import bp as consultation_mail_bp
+from telegram_funnel import bp as telegram_funnel_bp
 
 import ai_server as course
 import yandex_provider
@@ -38,6 +39,7 @@ app.register_blueprint(deepseek_review_bp)
 app.register_blueprint(feedback_bp)
 app.register_blueprint(feedback_ui)
 app.register_blueprint(consultation_mail_bp)
+app.register_blueprint(telegram_funnel_bp)
 course.MODEL = os.environ.get('OPENAI_MODEL', 'gpt-4.1-mini')
 GEMINI_MODEL = os.environ.get('GEMINI_MODEL', 'gemini-3.5-flash-lite')
 # Browser-level pilot allowance. For public traffic ALSO enable Vercel WAF rate limiting:
