@@ -199,6 +199,29 @@ class V2Test(unittest.TestCase):
         self.assertNotIn('["catalog","☷","Все ситуации"]', js)
         self.assertIn('data-v="catalog"', js)
 
+    def test_grouped_dialogue_structure_and_public_copy(self):
+        html = (v2.ROOT / "index.html").read_text(encoding="utf-8")
+        js = (v2.ROOT / "client.js").read_text(encoding="utf-8")
+        start = js.index("const scenarios=") + len("const scenarios=")
+        scenarios, _ = json.JSONDecoder().raw_decode(js[start:].lstrip())
+        self.assertEqual({s["id"] for s in scenarios}, {f"{i}-{j}" for i in range(12) for j in range(10)})
+        self.assertEqual(len(scenarios), 120)
+        for scenario in scenarios:
+            self.assertEqual(len(scenario["rounds"]), 3)
+            self.assertEqual(len(scenario["own"]), 3)
+            for round_options in scenario["rounds"]:
+                self.assertEqual(len(round_options), 5)
+                self.assertTrue(all(len(o) == 5 and all(isinstance(v, str) and v for v in o) for o in round_options))
+            self.assertNotRegex(scenario["opening"], r"не проходи раунды|не продолжай тренажёр|местные экстренные службы")
+        self.assertIn('data-sim-chapter', js)
+        self.assertIn('data-life-questions', html)
+        self.assertIn('data-author-bio', html)
+        self.assertNotIn('data-current-learning-step', html)
+        self.assertNotIn("Продолжить обучение", html)
+        self.assertNotIn("если разговор возможен без угроз и давления", html)
+        self.assertNotIn("не используй тренажёр", js.lower())
+        self.assertIn("Он-лайн консультация", html)
+
     def test_about_author_wording(self):
         html = (v2.ROOT / "index.html").read_text(encoding="utf-8")
         about = html.split("function about()", 1)[1].split("let courseIntroPlayed", 1)[0]

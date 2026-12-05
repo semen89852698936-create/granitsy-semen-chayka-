@@ -82,7 +82,10 @@ assert.equal(run("portraitEvidence()[0].signals.find(x=>x.key==='survey:2').kind
 run("state.survey={};state.drafts={};state.reflectionAnswers={};state.cases={'10-0':0};setDraft('task:10-0',{choice:1,note:'Учебный пример'})");
 assert.equal(run("portraitSafety()"),false);
 assert.equal(run("portraitConnections(portraitEvidence()).length"),0);
-assert.match(run("portraitReport()"),/Выбор в вымышленных ситуациях/);
+assert.doesNotMatch(run("portraitReport()"),/Выбор в вымышленных ситуациях/);
+assert.equal(run("portraitEvidence().every(e=>e.cases.length===0)"),true);
+assert.equal(JSON.parse(localStorage.getItem(progressKey)).cases['10-0'],true);
+assert.equal(JSON.parse(localStorage.getItem(progressKey)).drafts['task:10-0'].note,undefined);
 assert.match(run("portraitReport()"),/Учебный пример/);
 run("setDraft('reflection:10',{choices:[2,2]})");
 assert.equal(run("portraitSafety()"),false);
