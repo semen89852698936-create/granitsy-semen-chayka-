@@ -107,6 +107,13 @@ def author_intro(chapter=None):
     res.headers["X-Robots-Tag"] = "noindex, nofollow"
     return res
 
+@bp.get("/v2/landing")
+def course_landing():
+    res = send_file(ROOT / "landing.html", mimetype="text/html")
+    res.headers["Cache-Control"] = "no-store"
+    res.headers["X-Robots-Tag"] = "noindex, nofollow"
+    return res
+
 @bp.get("/v2/plans")
 def course_plans():
     res = send_file(ROOT / "plans.html", mimetype="text/html")
