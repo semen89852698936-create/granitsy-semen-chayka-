@@ -159,8 +159,10 @@ def run():
                 page.evaluate("chapter=2;go('lesson')")
                 page.reload()
                 nav("Мой путь")
-                assert page.locator('[data-current-learning-step] [data-action="chapter"]').get_attribute("data-i") == "2"
-                page.get_by_role("button", name="Продолжить обучение", exact=True).click()
+                expect(page.locator("[data-current-learning-step] h2")).to_have_text("Откуда во мне это")
+                expect(page.get_by_role("button", name="Продолжить обучение", exact=True)).to_have_count(0)
+                expect(page.locator('[data-current-learning-step] [data-action="chapter"]')).to_have_count(0)
+                page.locator('[data-chapter-status-list] [data-action="chapter"][data-i="2"]').click()
                 assert page.evaluate("view === 'lesson' && chapter === 2")
                 nav("Главная")
                 expect(page.locator("#learning-cycle")).to_be_visible()
