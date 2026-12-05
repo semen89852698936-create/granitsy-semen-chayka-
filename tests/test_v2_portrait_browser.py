@@ -37,6 +37,11 @@ def run():
                         legacy = page.locator("#legacy-boundaries")
                         if legacy.count() and legacy.get_attribute("open") is None:
                             legacy.locator("summary").first.click()
+                def open_sim(scenario_id):
+                    group = page.locator(f'[data-sim-chapter="{scenario_id.split("-")[0]}"]')
+                    if group.get_attribute("open") is None:
+                        group.locator("summary").first.click()
+                    page.locator(f'[data-action="sim-open"][data-sim="{scenario_id}"]').click()
                 # Check the actual responsive type size, not merely the presence of a CSS rule.
                 intro_size = "22px" if width == 1440 else "20px"
                 def check_intro(locator):
@@ -159,13 +164,16 @@ def run():
                 page.evaluate("chapter=2;go('lesson')")
                 page.reload()
                 nav("Мой путь")
-                expect(page.locator("[data-current-learning-step] h2")).to_have_text("Откуда во мне это")
+                expect(page.locator("[data-current-learning-step]")).to_have_count(0)
+                expect(page.locator("[data-chapter-status-list] h2")).to_have_text("Главы курса")
                 expect(page.get_by_role("button", name="Продолжить обучение", exact=True)).to_have_count(0)
                 expect(page.locator('[data-current-learning-step] [data-action="chapter"]')).to_have_count(0)
                 page.locator('[data-chapter-status-list] [data-action="chapter"][data-i="2"]').click()
                 assert page.evaluate("view === 'lesson' && chapter === 2")
                 nav("Главная")
                 expect(page.locator("#learning-cycle")).to_be_visible()
+                expect(page.locator("[data-life-questions]")).to_be_visible()
+                expect(page.locator("[data-author-bio]")).to_be_visible()
                 labels = page.locator("#learning-cycle .eyebrow")
                 expect(labels).to_have_count(4)
                 assert labels.all_text_contents() == ["1. Наблюдай", "2. Разбирай", "3. Пробуй", "4. Проверяй"]
@@ -190,9 +198,11 @@ def run():
                 expected_sim_ids = {f"{chapter}-{i}" for chapter in range(12) for i in range(10)}
                 cards = page.locator('[data-action="sim-open"]')
                 expect(cards).to_have_count(len(expected_sim_ids))
+                expect(page.locator("[data-sim-chapter]")).to_have_count(12)
+                assert page.locator("[data-sim-chapter]").evaluate_all("(els) => els.every(e => e.querySelectorAll('[data-action=sim-open]').length === 10)")
                 assert set(cards.evaluate_all("(els) => els.map(e => e.dataset.sim)")) == expected_sim_ids
                 for scenario_id in sorted(expected_sim_ids - {"0-0", "1-1", "5-1"}):
-                    page.locator(f'[data-action="sim-open"][data-sim="{scenario_id}"]').click()
+                    open_sim(scenario_id)
                     if scenario_id.startswith("10-"):
                         opening = page.locator("[data-sim-history]")
                         expect(opening).to_contain_text("Специалист:")
@@ -221,7 +231,7 @@ def run():
                     (0,1,2): "последняя реплика возвращает разговор",
                     (2,0,4): "получилось восстановить контакт",
                 }.items():
-                    page.locator('[data-action="sim-open"][data-sim="7-0"]').click()
+                    open_sim("7-0")
                     for choice in choices:
                         page.locator('[data-action="sim-choice"]').nth(choice).click()
                     whole = page.locator('[data-sim-result][data-review-kind="whole"]')
@@ -244,7 +254,7 @@ def run():
                     ("8-0", (2,1,0), "Подтвердите надёжный присмотр за ребёнком"),
                     ("10-1", (2,2,0), "местные экстренные службы"),
                 ):
-                    page.locator(f'[data-action="sim-open"][data-sim="{scenario}"]').click()
+                    open_sim(scenario)
                     for choice in choices:
                         page.locator('[data-action="sim-choice"]').nth(choice).click()
                     whole = page.locator('[data-sim-result][data-review-kind="whole"]')
@@ -253,12 +263,12 @@ def run():
                     assert page.evaluate("!Object.keys(state.drafts).some(k=>k.startsWith('simulator:'))")
                     nav("Тренажёр")
                 # An unreviewed combination and a free-form reply cannot reuse an exact review.
-                page.locator('[data-action="sim-open"][data-sim="7-0"]').click()
+                open_sim("7-0")
                 for choice in (0,0,1):
                     page.locator('[data-action="sim-choice"]').nth(choice).click()
                 expect(page.locator('[data-sim-result][data-review-kind="comments"]')).to_contain_text("Комментарии к выбранным ответам")
                 nav("Тренажёр")
-                page.locator('[data-action="sim-open"][data-sim="7-0"]').click()
+                open_sim("7-0")
                 expect(page.locator("#sim-own")).to_have_attribute("placeholder", "Если хотите получить авторский разбор - напишите свой ответ здесь")
                 expect(page.locator("#sim-own")).to_have_attribute("data-feedback-source", "sim:7-0:0:start")
                 page.locator("#sim-own").fill("Собственная пробная реплика")
@@ -270,7 +280,7 @@ def run():
                 assert page.evaluate("!JSON.stringify(localStorage).includes('Собственная пробная реплика')")
                 nav("Тренажёр")
                 assert page.locator("#guide-work").count() == 0
-                page.locator('[data-action="sim-open"][data-sim="0-0"]').click()
+                open_sim("0-0")
                 expect(page.locator("[data-sim-history]")).to_contain_text("Я уже забронировала отпуск")
                 check_intro(page.locator("[data-sim-history] > p:first-of-type"))
                 check_intro(page.locator(".lede:has(+[data-sim-history])"))
@@ -297,11 +307,11 @@ def run():
                 assert page.evaluate("!Object.keys(state.drafts).some(k=>k.startsWith('simulator:'))")
                 page.reload()
                 nav("Тренажёр")
-                page.locator('[data-action="sim-open"][data-sim="0-0"]').click()
+                open_sim("0-0")
                 expect(page.locator('[data-sim-round="0"]')).to_be_visible()
                 expect(summary).to_have_count(0)
                 nav("Тренажёр")
-                page.locator('[data-action="sim-open"][data-sim="5-1"]').click()
+                open_sim("5-1")
                 page.locator("#sim-own").fill("Собственная учебная реплика")
                 assert page.evaluate("!JSON.stringify(localStorage).includes('Собственная учебная реплика')")
                 page.locator('[data-action="sim-own"]').click()
@@ -323,15 +333,15 @@ def run():
                 nav("Мой портрет")
                 expect(page.locator("#app")).not_to_contain_text("Собственная учебная реплика")
                 nav("Тренажёр")
-                page.locator('[data-action="sim-open"][data-sim="5-1"]').click()
+                open_sim("5-1")
                 expect(page.locator('[data-sim-round="0"]')).to_be_visible()
                 expect(page.locator("#sim-own")).to_have_value("")
                 nav("Тренажёр")
-                page.locator('[data-action="sim-open"][data-sim="1-1"]').click()
+                open_sim("1-1")
                 page.locator('[data-action="sim-choice"]').first.click()
                 expect(page.locator("[data-sim-history]")).to_contain_text("разрешение")
                 nav("Тренажёр")
-                page.locator('[data-action="sim-open"][data-sim="1-1"]').click()
+                open_sim("1-1")
                 expect(page.locator('[data-sim-round="0"]')).to_be_visible()
                 # Legacy saved simulator records are removed without touching unrelated progress.
                 page.evaluate("""() => {
