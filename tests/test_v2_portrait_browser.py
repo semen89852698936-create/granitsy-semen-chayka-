@@ -51,6 +51,9 @@ def run():
                 expect(page.locator(".nav [data-review-quota], .nav [data-feedback-link]")).to_have_count(0)
                 expect(page.locator(".nav")).not_to_contain_text("Мои авторские разборы")
                 expect(page.locator(".nav")).not_to_contain_text("Индивидуальные разборы")
+                # The hero starts at the old top header boundary; no empty header remains.
+                expect(page.locator(".main > .top")).to_have_count(0)
+                assert page.locator(".hero").evaluate("(e) => {const m=e.closest(\x27.main\x27);return Math.abs(e.getBoundingClientRect().top-m.getBoundingClientRect().top-parseFloat(getComputedStyle(m).paddingTop))<1}")
                 # First visible opening and reload: reveal letters once per page load, preserve the complete text.
                 notice = page.locator("#course-hero-intro")
                 intro_audio = page.locator("#author-intro-audio")
