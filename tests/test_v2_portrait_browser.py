@@ -99,6 +99,7 @@ def run():
                 life_paragraphs = life.locator(".read p")
                 expect(life.locator("h2")).to_have_count(0)
                 expect(life_paragraphs).to_have_count(6)
+                assert life_paragraphs.evaluate_all("(els) => els.every(e => getComputedStyle(e).color === 'rgb(166, 76, 61)')")
                 expect(life_paragraphs.last).to_have_text("На курсе мы будем разбирать именно такие ситуации и пробовать другие способы общения.")
                 assert life.evaluate("(e) => Math.abs(e.getBoundingClientRect().width-document.querySelector('.hero').getBoundingClientRect().width)<1 && e.scrollWidth <= e.clientWidth+1")
                 assert life_paragraphs.evaluate_all("(els) => els.every(e => e.getBoundingClientRect().height <= 2*parseFloat(getComputedStyle(e).lineHeight)+1)")
@@ -432,7 +433,7 @@ def run():
                 # 1. Empty and sparse answers; no inferred problems or service explanations.
                 expect(report).not_to_contain_text("Свободный текст и записи дневника")
                 expect(report).not_to_contain_text("Портрет развивается вместе с тобой")
-                expect(page.locator(".top")).not_to_contain_text("Версия для обсуждения")
+                expect(page.locator(".main > .top")).to_have_count(0)
                 expect(page.locator(".end")).not_to_contain_text("Демонстрация работает")
                 expect(report).to_contain_text("По мере прохождения курса здесь будет формироваться твой психологический портрет с индивидуальными рекомендациями.")
                 answer(8, 4)
