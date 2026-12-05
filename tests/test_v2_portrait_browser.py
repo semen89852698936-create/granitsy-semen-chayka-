@@ -113,9 +113,10 @@ def run():
                 assert life_paragraphs.evaluate_all("(els) => els.map(e => parseFloat(getComputedStyle(e).animationDelay))") == [0, 4, 8, 12, 16, 20]
                 assert life.evaluate("(e) => Math.abs(e.getBoundingClientRect().width-document.querySelector('.hero').getBoundingClientRect().width)<1")
                 assert life_paragraphs.evaluate_all("(els) => els.every(e => e.getBoundingClientRect().height <= 2*parseFloat(getComputedStyle(e).lineHeight)+1)")
-                for index in range(6):
+                assert life_paragraphs.evaluate_all("(els) => els.every(e => getComputedStyle(e).animationIterationCount === 'infinite' && getComputedStyle(e).animationDuration === '24s')")
+                for index in range(12):
                     life_paragraphs.evaluate_all("(els, time) => els.forEach(e => e.getAnimations().forEach(a => {a.pause(); a.currentTime=time}))", index*4000+1000)
-                    assert life_paragraphs.evaluate_all("(els) => els.map(e => Number(getComputedStyle(e).opacity))") == [int(j == index) for j in range(6)]
+                    assert life_paragraphs.evaluate_all("(els) => els.map(e => Number(getComputedStyle(e).opacity))") == [int(j == index % 6) for j in range(6)]
                 expect(page.locator('.nav [data-v="portrait"]')).to_contain_text("Твой портрет")
                 expect(page.locator('.nav [data-v="consultation"]')).to_contain_text("Он-лайн консультация")
                 page.reload()
