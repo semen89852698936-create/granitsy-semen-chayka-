@@ -195,6 +195,10 @@ def run():
                 expect(page.locator("#learning-cycle")).to_be_visible()
                 expect(page.locator("[data-life-questions]")).to_be_visible()
                 expect(page.locator("[data-author-bio]")).to_be_visible()
+                expect(page.locator("[data-author-bio]")).to_contain_text("Радио- и телеведущий, режиссёр, педагог.")
+                expect(page.locator("[data-author-bio]")).to_contain_text("работает в разговорном жанре")
+                expect(page.locator("[data-author-bio]")).to_contain_text("ведущим программы «Живые»")
+                expect(page.locator("[data-author-bio]")).to_contain_text("понятным языком с любой аудиторией")
                 labels = page.locator("#learning-cycle .eyebrow")
                 expect(labels).to_have_count(4)
                 assert labels.all_text_contents() == ["1. Наблюдай", "2. Разбирай", "3. Пробуй", "4. Проверяй"]
